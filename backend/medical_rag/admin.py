@@ -82,3 +82,21 @@ class ModelVersionAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+from .models import LLMCall  # noqa: E402
+
+
+@admin.register(LLMCall)
+class LLMCallAdmin(admin.ModelAdmin):
+    """Anthropic API usage and failures (no question/answer text is stored)."""
+    list_display = ("created_at", "purpose", "model", "outcome", "status_code", "input_tokens", "output_tokens",
+                    "latency_ms", "citations_verified", "citations_rejected")
+    list_filter = ("outcome", "purpose", "model")
+    readonly_fields = [f.name for f in LLMCall._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

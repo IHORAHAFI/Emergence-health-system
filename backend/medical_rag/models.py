@@ -244,3 +244,37 @@ class AssistantFeedback(models.Model):
         ordering = ["-created_at"]
         constraints = [models.UniqueConstraint(fields=["response_id", "user", "rating", "suggestion"],
                                                name="one_feedback_per_choice")]
+
+
+class LLMCall(models.Model):
+    """One call to the Anthropic API (answer generation or the check_anthropic command), for usage and failure
+    tracking. Holds NO question, answer, patient data or key - only counts, timings and the outcome."""
+
+    class Outcome(models.TextChoices):
+        OK = "ok", "Answer used"
+        UNSUPPORTED = "unsupported", "No verified citation - fallback used"
+        REFUSAL = "refusal", "Model declined"
+        EMPTY = "empty", "Empty response"
+        AUTH_ERROR = "auth_error", "Invalid / unauthorised API key"
+        RATE_LIMITED = "rate_limited", "Rate limited"
+        TIMEOUT = "timeout", "Timeout"
+        CONNECTION_ERROR = "connection_error", "Network error"
+        BAD_REQUEST = "bad_request", "Bad request"
+        API_ERROR = "api_error", "API error"
+
+    purpose = models.CharField(max_length=12, default="answer")
+    model = models.CharField(max_length=60)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices)
+    status_code = models.PositiveSmallIntegerField(null=True, blank=True)
+    request_id = models.CharField(max_length=80, blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    cache_read_tokens = models.PositiveIntegerField(default=0)
+    latency_ms = models.PositiveIntegerField(default=0)
+    passages = models.PositiveSmallIntegerField(default=0)
+    citations_verified = models.PositiveSmallIntegerField(default=0)
+    citations_rejected = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]

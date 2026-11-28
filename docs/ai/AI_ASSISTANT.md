@@ -26,6 +26,20 @@ AI components and what each one is:
 | Question clusters | Unsupervised analysis (report only) | Yes – `cluster_questions` |
 | Speech-to-text / text-to-speech | The phone's speech services (`speech_to_text`, `flutter_tts`) | No |
 
+## Claude (Anthropic) generation
+
+- Key: `ANTHROPIC_API_KEY` in `backend/.env` (loaded by `config/settings.py`; never committed, logged or returned).
+  Optional: `RAG_LLM_MODEL` (default `claude-opus-5-5`, server-side refusal fallbacks on), `RAG_LLM_TIMEOUT` (60 s).
+- Verify: `python manage.py check_anthropic` makes ONE real call and prints connected / the exact failure.
+- Retrieved passages are sent as documents with Anthropic **citations** enabled. `llm.verify_citations` checks
+  each returned `cited_text` really occurs in the passage we sent (≥ 12 characters, whitespace/case-normalised);
+  failed citations and the sentences that depend on them are removed; an answer with no verified citation is
+  discarded and the quoted (extractive) answer is shown. The model's own `[n]` numbers are never trusted.
+- Any failure (no key, invalid key, timeout, network, rate limit, 4xx/5xx, refusal) → extractive answer; the
+  emergency banner never depends on Claude.
+- Usage/failures: Django admin → *LLM calls* (outcome, tokens, latency, request id, citations verified/rejected;
+  no question or answer text).
+
 ## Commands (PowerShell, from `backend`)
 
 ```powershell

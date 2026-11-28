@@ -11,3 +11,7 @@ backend/var/
 backend/ai_training/datasets/raw/
 backend/ai_training/models/*
 !backend/ai_training/models/README.md
+
+# Filled review files contain real (de-identified) user messages: never commit them
+backend/ai_training/review/*.csv
+!backend/ai_training/review/*_TEMPLATE.csv

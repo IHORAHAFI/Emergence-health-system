@@ -1,0 +1,2 @@
+message_id,text_deidentified,language,source,collected_date,consent_basis,proposed_intent,reviewer_a_intent,reviewer_b_intent,final_intent,is_emergency,reviewer_a,reviewer_b,status,notes
+EXAMPLE-001,"my mother fell and cannot get up",en,app_chat,2026-12-01,assistant_terms_v1,emergency,emergency,emergency,emergency,yes,AB,CD,approved,"EXAMPLE ROW - delete before use"

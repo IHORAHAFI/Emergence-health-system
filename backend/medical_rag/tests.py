@@ -182,13 +182,25 @@ class LlmPathTests(TestCase):
             return retriever.answer("What is malaria?"), client
 
     def test_grounded_answer_keeps_only_valid_citations(self):
-        a, client = self.run_with(self.fake("Malaria is a parasite infection [1]. Made up [9]."))
+        # The API now returns citation objects (Anthropic citations on document blocks). The fake quotes the real
+        # first passage it was sent; the model's own "[9]" must still never reach the user.
+        def respond(**kw):
+            first = kw["messages"][-1]["content"][0]["source"]["data"]
+            cite = SimpleNamespace(document_index=0, cited_text=first[:60])
+            return SimpleNamespace(stop_reason="end_turn", stop_details=None, usage=None, content=[
+                SimpleNamespace(type="text", text="Malaria is a parasite infection [1].", citations=[cite]),
+                SimpleNamespace(type="text", text=" Made up [9].", citations=None)])
+        client = mock.Mock()
+        client.beta.messages.create.side_effect = respond
+        with mock.patch.object(llm, "available", return_value=True), mock.patch.object(llm, "_get_client", return_value=client):
+            a = retriever.answer("What is malaria?")
         self.assertEqual(a["mode"], "llm_grounded")
         self.assertNotIn("[9]", a["answer"])
         self.assertEqual([s["n"] for s in a["sources"]], [1])
         kwargs = client.beta.messages.create.call_args.kwargs
         self.assertEqual(kwargs["model"], llm.model_name())
-        self.assertIn("Malaria", kwargs["messages"][-1]["content"])  # retrieved context is sent
+        docs = [b for b in kwargs["messages"][-1]["content"] if b["type"] == "document"]
+        self.assertTrue(any("malaria" in d["source"]["data"].lower() for d in docs))  # retrieved context is sent
 
     def test_refusal_falls_back_to_extractive(self):
         a, _ = self.run_with(self.fake("", stop="refusal"))
