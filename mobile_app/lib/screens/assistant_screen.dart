@@ -65,13 +65,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
     }
     await v.stopSpeaking();
     setState(() => _listening = true);
+    final status = await v.prepare(); // permission / support check inside the tap
+    if (status != MicStatus.ready) {
+      if (mounted) setState(() => _listening = false);
+      _snack(VoiceService.messageFor(status));
+      return;
+    }
     final text = await v.listenOnce(onPartial: (p) => _q.text = p);
     if (!mounted) return;
     setState(() => _listening = false);
     if (text.trim().isEmpty) {
-      _snack(v.lastError != null && v.lastError!.contains('permission')
-          ? 'Microphone permission is off. Allow it in the phone settings to speak to the assistant.'
-          : "I didn't hear anything. Please try again closer to the phone, or type your question.");
+      _snack(VoiceService.messageFor(v.lastIssue == MicStatus.ready ? MicStatus.noSpeech : v.lastIssue));
       return;
     }
     _q.text = text;

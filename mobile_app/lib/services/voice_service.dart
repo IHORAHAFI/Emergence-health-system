@@ -5,7 +5,10 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'mic_access.dart';
 import 'prefs_service.dart';
+
+export 'mic_access.dart' show MicStatus;
 
 /// Text-to-Speech + Speech-to-Text with the patient's language and speed.
 ///
@@ -67,6 +70,49 @@ class VoiceService {
   double? lastConfidence;
   static const minConfidence = 0.5;
 
+  /// Why the last microphone attempt did not produce words (or [MicStatus.ready]).
+  MicStatus lastIssue = MicStatus.ready;
+  Completer<String>? _session; // the running listenOnce, so an error can end it at once
+
+  /// Maps speech errors from the browser (Web Speech API) and from Android / iOS to one reason.
+  static MicStatus issueFromError(String code) {
+    final c = code.toLowerCase();
+    if (c.contains('not-allowed') || c.contains('service-not-allowed') || c.contains('permission')) {
+      return MicStatus.denied;
+    }
+    if (c.contains('no-speech') || c.contains('no_match') || c.contains('speech_timeout')) return MicStatus.noSpeech;
+    if (c.contains('network') || c.contains('server')) return MicStatus.network;
+    if (c.contains('audio-capture') || c.contains('error_audio')) return MicStatus.unavailable;
+    if (c.contains('busy')) return MicStatus.busy;
+    if (c.contains('not supported') || c.contains('not_supported')) return MicStatus.unsupported;
+    return MicStatus.other;
+  }
+
+  /// Message for the user. Never pretends an error was "silence".
+  static String messageFor(MicStatus s) => switch (s) {
+        MicStatus.ready => 'Microphone ready. Please speak.',
+        MicStatus.denied => 'Microphone access is blocked. Allow microphone access in your browser settings.',
+        MicStatus.unavailable => 'Your browser cannot access the microphone. Try updating Chrome.',
+        MicStatus.unsupported => 'Your browser does not support this voice feature.',
+        MicStatus.insecure => 'The microphone only works on a secure (https) page.',
+        MicStatus.busy => 'The microphone is being used by another app. Close it and try again.',
+        MicStatus.noSpeech => 'I did not hear anything. Please speak again.',
+        MicStatus.network => 'Speech recognition failed because of a network problem.',
+        MicStatus.other => 'Speech recognition stopped unexpectedly. Please try again.',
+      };
+
+  /// Run from the microphone button's tap: checks support and permission (asks once on the web) before listening.
+  Future<MicStatus> prepare() async {
+    if (_session != null || listening.value) return lastIssue = MicStatus.busy; // one session at a time
+    final web = await prepareMicrophone();
+    if (web != MicStatus.ready) return lastIssue = web;
+    if (!await ensureStt()) {
+      final why = issueFromError(lastError ?? '');
+      return lastIssue = why == MicStatus.other ? MicStatus.unsupported : why;
+    }
+    return lastIssue = MicStatus.ready;
+  }
+
   Future<bool> ensureStt() async {
     if (_sttReady) return true;
     try {
@@ -76,6 +122,12 @@ class VoiceService {
           _onDeviceFailed = true;
         }
         listening.value = false;
+        final issue = issueFromError(e.errorMsg);
+        // "aborted" happens when we stop listening ourselves; anything else ends the session with its real reason
+        if (!e.errorMsg.contains('aborted') && _session != null && !_session!.isCompleted) {
+          lastIssue = issue;
+          _session!.complete('');
+        }
       }, onStatus: (s) => listening.value = s == 'listening');
     } catch (e) {
       lastError = '$e';
@@ -90,9 +142,18 @@ class VoiceService {
   /// before the sentence is finished. Returns the final text ('' if nothing / not available).
   Future<String> listenOnce({void Function(String partial)? onPartial, Duration max = const Duration(seconds: 12),
       bool preferOnDevice = true}) async {
-    if (!await ensureStt()) return '';
+    if (_session != null) {
+      lastIssue = MicStatus.busy; // a second tap while listening never opens a second session
+      return '';
+    }
+    if (!await ensureStt()) {
+      lastIssue = MicStatus.unsupported;
+      return '';
+    }
     await stopSpeaking();
     final done = Completer<String>();
+    _session = done;
+    lastIssue = MicStatus.ready;
     var latest = '';
     lastConfidence = null;
     Future<void> start(bool onDevice) => _stt.listen(
@@ -119,12 +180,16 @@ class VoiceService {
         await start(false);
       } catch (e) {
         lastError = '$e';
+        lastIssue = issueFromError(lastError!);
+        _session = null;
         return '';
       }
     }
     listening.value = true;
     final result = await done.future.timeout(max + const Duration(seconds: 2), onTimeout: () => latest);
-    await stop();
+    await stop(); // ends recognition: the browser / phone releases the microphone
+    _session = null;
+    if (result.trim().isEmpty && lastIssue == MicStatus.ready) lastIssue = MicStatus.noSpeech;
     return result;
   }
 

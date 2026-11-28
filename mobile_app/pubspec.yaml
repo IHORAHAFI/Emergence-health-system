@@ -19,6 +19,7 @@ dependencies:
   audioplayers: ^6.8.1
   speech_to_text: ^7.5.0
   flutter_tts: ^4.2.5
+  web: ^1.1.1  # already used by speech_to_text; declared because mic_access_web.dart imports it
   flutter_local_notifications: ^23.0.4
   sensors_plus: ^7.1.1
   camera: ^0.12.2

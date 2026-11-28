@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -40,11 +41,54 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // In a browser the microphone may only be requested from a tap, so the website waits for the button.
+      if (kIsWeb) {
+        _add('Press the microphone and speak. Your browser will ask to use the microphone the first time.', false);
+        return;
+      }
       if (widget.startListening) {
         await _voice.say('I am listening. Tell me how I can help.', force: true);
         _listen();
       }
     });
+  }
+
+  /// Shown when the microphone is blocked / unavailable: how to allow it (a site cannot grant itself permission).
+  MicStatus? _micProblem;
+
+  Widget _micHelp() {
+    final p = _micProblem;
+    if (p == null || !(p == MicStatus.denied || p == MicStatus.unavailable || p == MicStatus.busy)) {
+      return const SizedBox.shrink();
+    }
+    const steps = kIsWeb
+        ? ['Open Chrome settings (the three dots, then Settings).', 'Select Site settings.', 'Select Microphone.',
+            'Find this website in the list.', 'Change microphone access to Allow.', 'Return here and press the microphone again.']
+        : ['Open the phone Settings.', 'Select Apps, then Smart Emergency.', 'Select Permissions, then Microphone.',
+            'Choose Allow.', 'Return here and press the microphone again.'];
+    return Card(
+      color: const Color(0xFFFFF4E5),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('How to allow the microphone', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 6),
+          for (var i = 0; i < steps.length; i++) Text('${i + 1}. ${steps[i]}'),
+          const SizedBox(height: 8),
+          const Text(
+              'If Chrome says "This site can\'t ask for your permission", another app is drawing on top of the screen '
+              '(chat bubbles, screen filters or blue-light apps, floating buttons, screen recorders). Android blocks '
+              'permission requests while such an overlay is shown. Close or pause that app, then try again.',
+              style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 8),
+          Row(children: [
+            FilledButton.icon(onPressed: _listen, icon: const Icon(Icons.mic), label: const Text('Try again')),
+            const SizedBox(width: 8),
+            TextButton(onPressed: () => setState(() => _micProblem = null), child: const Text('Hide')),
+          ]),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -63,14 +107,22 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   }
 
   Future<void> _listen() async {
-    if (_listening || _countdown != null) return;
-    if (!await _voice.ensureStt()) {
-      return _reply('Speech recognition is not available on this phone. You can use the large buttons instead.');
+    if (_listening || _countdown != null) return; // repeated taps never start a second session
+    setState(() => _listening = true); // block further taps while the permission check runs
+    final status = await _voice.prepare(); // runs inside the user's tap (browser permission rule)
+    if (!mounted) return;
+    if (status != MicStatus.ready) {
+      setState(() {
+        _listening = false;
+        _micProblem = status;
+      });
+      return _reply(VoiceService.messageFor(status));
     }
     setState(() {
-      _listening = true;
+      _micProblem = null;
       _partial = '';
     });
+    if (kIsWeb) _add(VoiceService.messageFor(MicStatus.ready), false);
     var urgent = false;
     final text = await _voice.listenOnce(onPartial: (t) {
       if (mounted) setState(() => _partial = t);
@@ -85,7 +137,11 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
       _listening = false;
       _partial = '';
     });
-    if (said.trim().isEmpty) return _reply('I did not hear anything. Press the microphone and speak again.');
+    if (said.trim().isEmpty) {
+      final why = _voice.lastIssue == MicStatus.ready ? MicStatus.noSpeech : _voice.lastIssue;
+      setState(() => _micProblem = why);
+      return _reply(VoiceService.messageFor(why)); // the real reason, not always "did not hear anything"
+    }
     _add(said, true);
     final intent = VoiceIntents.parse(said);
     final c = _voice.lastConfidence;
@@ -244,6 +300,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                 ),
               ),
             if (_busy) const LinearProgressIndicator(),
+            _micHelp(),
           ]),
         ),
         if (_countdown != null)
