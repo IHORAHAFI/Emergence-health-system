@@ -199,7 +199,8 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         """Operator records whether an ambulance is needed."""
         em, d = self._dispatcher(), request.data
         try:
-            dc.assess(em, request.user, d.get("outcome"), d.get("reason"), d.get("evidence") or [], d.get("missing"))
+            dc.assess(em, request.user, d.get("outcome"), d.get("reason"), d.get("evidence") or [], d.get("missing"),
+                      d.get("notes"))
         except ValueError as e:
             raise ValidationError({"detail": str(e)})
         return Response(dc.state(em), status=status.HTTP_201_CREATED)

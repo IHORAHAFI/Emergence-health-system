@@ -318,6 +318,7 @@ class AmbulanceAssessment(models.Model):
     reason = models.CharField(max_length=500)
     evidence = models.JSONField(default=list, blank=True, help_text="What the operator says they reviewed")
     missing_information = models.CharField(max_length=300, blank=True)
+    notes = models.TextField(blank=True, help_text="Assessment notes")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

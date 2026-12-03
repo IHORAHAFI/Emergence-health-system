@@ -66,7 +66,7 @@ def suggest(em):
             "note": "Suggestion from simple rules, not a diagnosis and not reviewed by a clinician. You decide."}
 
 
-def assess(em, operator, outcome, reason, evidence=(), missing=""):
+def assess(em, operator, outcome, reason, evidence=(), missing="", notes=""):
     if not is_dispatcher(operator):
         raise PermissionError("Only operators and administrators can record this decision.")
     if not em.is_active:
@@ -84,7 +84,7 @@ def assess(em, operator, outcome, reason, evidence=(), missing=""):
     with transaction.atomic():
         a = AmbulanceAssessment.objects.create(
             emergency=em, operator=operator, outcome=outcome, reason=reason, missing_information=missing,
-            evidence=[str(e)[:60] for e in evidence][:12])
+            evidence=[str(e)[:60] for e in evidence][:12], notes=str(notes or "").strip()[:2000])
         services.log_status(em, f"Decision: {a.get_outcome_display()}. {reason}", operator)
         transaction.on_commit(lambda: _safe(services.nudge_operators, em))
         if outcome == O.MORE_INFO:
@@ -141,21 +141,35 @@ def stage(em):
             "arrived": "ARRIVED_AT_HOSPITAL"}[em.status]
 
 
+def _hospital(em):
+    """The hospital already chosen, else the first recommended one that is open."""
+    if em.assigned_hospital and em.assigned_hospital.is_active:
+        return em.assigned_hospital
+    ids = [r["hospital_id"] for r in em.recommendations or []]
+    found = Hospital.objects.filter(pk__in=ids, is_active=True).in_bulk()
+    return next((found[i] for i in ids if i in found), None)
+
+
 def state(em):
     """Everything the operator page needs."""
     a, asg = latest_assessment(em), services.open_assignment(em)
     auth = getattr(asg, "authorization", None) if asg else None
     journey = em.journeys.filter(is_open=True).first()
+    default = _hospital(em)
     return {"reference": em.reference, "status": em.status, "status_display": em.get_status_display(),
             "stage": stage(em), "active": em.is_active, "located": em.location_source != "none",
             "movement_simulated": bool(journey), "suggestion": suggest(em),
             "assessment": a and {"outcome": a.outcome, "label": a.get_outcome_display(), "reason": a.reason,
-                                 "missing": a.missing_information, "evidence": a.evidence,
+                                 "missing": a.missing_information, "notes": a.notes, "evidence": a.evidence,
                                  "allows_dispatch": a.allows_dispatch, "at": a.created_at.isoformat(),
                                  "operator": a.operator.get_full_name() or a.operator.username},
+            "hospitals": [{"id": h.pk, "name": h.name, "open": h.has_emergency_unit}
+                          for h in Hospital.objects.filter(is_active=True)],
+            "default_hospital": default.pk if default else None, "destination": em.location_description,
             "assignment": asg and {"ambulance": asg.ambulance.plate_number, "at": asg.assigned_at.isoformat()},
             "authorization": auth and {"operator": auth.operator.get_full_name() or auth.operator.username,
-                                       "at": auth.authorized_at.isoformat(), "reason": auth.reason},
+                                       "at": auth.authorized_at.isoformat(), "reason": auth.reason, "destination": auth.location_note,
+                                       "hospital": em.assigned_hospital.name if em.assigned_hospital else ""},
             "ambulances": ambulances_for(em) if em.status in ("pending", "assigned") else []}
 
 
@@ -211,13 +225,11 @@ def _send(pk, operator, ambulance_id, reason, key, location_note, hospital_id, r
         raise DispatchError(f"{amb.plate_number} already has another assignment.", "already_assigned")
     if Ambulance.objects.filter(pk=amb.pk, status=A.AVAILABLE).update(status=A.DISPATCHED) != 1:
         raise DispatchError(f"{amb.plate_number} is not available.", "unavailable")
-    hospital = em.assigned_hospital
+    hospital = _hospital(em)
     if hospital_id:
         hospital = Hospital.objects.filter(pk=hospital_id, is_active=True).first()
         if hospital is None:
             raise DispatchError("This hospital is not available.")
-    elif hospital is None and em.recommendations:
-        hospital = Hospital.objects.filter(pk=em.recommendations[0]["hospital_id"], is_active=True).first()
     if current:
         from . import journey
         journey.close_for_emergency(em, "Replaced by another ambulance")
@@ -271,7 +283,13 @@ def _after_send(em, amb, hospital, operator, location_note):
     if hospital:
         _safe(notify_hospital, hospital, f"Incoming patient - {em.priority.upper()}", summary, em)
     _safe(services.nudge_operators, em)
+    _safe(_push_patient, em)
     journey.auto_start(em)  # SIMULATED units only
+
+
+def _push_patient(em):
+    from patient_monitoring.test_requests import push
+    push(f"patient_{em.patient_id}", "emergency", None, reference=em.reference, status=em.status)
 
 
 def counts(qs):

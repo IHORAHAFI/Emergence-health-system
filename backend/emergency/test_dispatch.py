@@ -73,6 +73,38 @@ class DispatchTests(TestCase):
         self.assertEqual([r.outcome for r in rows], ["alternative", "required"])
         self.assertEqual((rows[0].operator, rows[0].evidence), (self.op, ["Symptoms"]))
 
+    def test_notes_hospitals_and_destination(self):
+        r = self.decide(notes="Pale, cold skin")
+        self.assertEqual(self.em.assessments.get().notes, "Pale, cold skin")
+        from hospitals.models import Hospital
+        self.assertEqual({h["id"] for h in r.data["hospitals"]},
+                         set(Hospital.objects.filter(is_active=True).values_list("pk", flat=True)))
+        h = Hospital.objects.filter(is_active=True).last()
+        closed = Hospital.objects.filter(is_active=True).first()
+        Hospital.objects.filter(pk=closed.pk).update(is_active=False)
+        self.assertEqual(self.send(hospital=closed.pk).status_code, 400)
+        self.untouched()
+        r = self.send(hospital=h.pk, location_note="Gate 2")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.em.refresh_from_db()
+        self.assertEqual(self.em.assigned_hospital, h)
+        self.assertEqual((r.data["authorization"]["hospital"], r.data["authorization"]["destination"]), (h.name, "Gate 2"))
+
+    def test_closed_hospital_is_never_the_default(self):
+        from hospitals.models import Hospital
+        Hospital.objects.filter(pk=self.em.recommendations[0]["hospital_id"]).update(is_active=False)
+        self.decide()
+        self.assertEqual(self.send().status_code, 201)
+        self.em.refresh_from_db()
+        self.assertTrue(self.em.assigned_hospital is None or self.em.assigned_hospital.is_active)
+
+    def test_patient_page_is_told(self):
+        self.decide()
+        with mock.patch("patient_monitoring.test_requests.push") as push:
+            self.send()
+        groups = {c.args[0] for c in push.call_args_list}
+        self.assertLessEqual({"operators", f"patient_{self.p.pk}"}, groups)
+
     def test_decision_needs_valid_data(self):
         for bad in ({"outcome": "x"}, {"reason": " "}, {"outcome": "more_info"}, {"evidence": "text"}):
             self.assertEqual(self.post("assess", {"outcome": "required", "reason": "r", **bad}).status_code, 400, bad)

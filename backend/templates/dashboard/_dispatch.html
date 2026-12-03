@@ -19,22 +19,28 @@
         <label class="me-2"><input type="checkbox" name="evidence" value="Spoke to patient"> Spoke to patient</label></fieldset>
       <label class="form-label small mb-1" for="dsp-missing">Missing information (sent to the patient as a question if you choose "Additional information required")</label>
       <input id="dsp-missing" name="missing" class="form-control form-control-sm mb-2" maxlength="200">
-      <button class="btn btn-sm btn-primary">Save decision</button>
+      <label class="form-label small mb-1" for="dsp-notes">Notes (optional)</label>
+      <textarea id="dsp-notes" name="notes" class="form-control form-control-sm mb-2" maxlength="2000" rows="2"></textarea>
+      <div id="dsp-unsaved" class="alert alert-warning py-2 small mb-2 d-none" role="status">Not saved yet. Press <b>Save decision</b>.</div>
+      <button class="btn btn-primary w-100"><i class="bi bi-save" aria-hidden="true"></i> Save decision</button>
+      <div id="dsp-assess-msg" class="mt-2" role="alert"></div>
     </form>
     <div id="dsp-send">
       <h3 class="h6">2. Choose an ambulance</h3>
       <div id="dsp-list" class="mb-2"></div>
       <label class="form-label small mb-1" for="dsp-hospital">Hospital</label>
-      <select id="dsp-hospital" class="form-select form-select-sm mb-2"><option value="">Use the current or recommended hospital</option>{% for h in hospitals %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}</select>
-      <label class="form-label small mb-1" for="dsp-note">Where to go (needed when the location is unknown)</label>
+      <select id="dsp-hospital" class="form-select form-select-sm mb-2"><option value="">Loading...</option></select>
+      <label class="form-label small mb-1" for="dsp-note">Destination: address or landmark <span id="dsp-gps" class="text-muted"></span></label>
       <input id="dsp-note" class="form-control form-control-sm mb-2" maxlength="255">
       <label class="small mb-2 d-none" id="dsp-replace-box"><input type="checkbox" id="dsp-replace"> Replace the ambulance already assigned</label>
+      <ul id="dsp-check" class="list-unstyled small mb-2"></ul>
       <button type="button" id="dsp-btn" class="btn btn-danger btn-lg w-100" disabled><i class="bi bi-truck-front-fill" aria-hidden="true"></i> SEND AMBULANCE TO PATIENT</button>
       <div class="small text-muted mt-1" id="dsp-state" role="status"></div>
-      <div id="dsp-confirm" class="border border-danger rounded p-3 mt-2 d-none" role="alertdialog" aria-labelledby="dsp-ct" tabindex="-1">
+      <div id="dsp-confirm" class="border border-danger rounded p-3 mt-2 d-none" role="alertdialog" aria-modal="false" aria-labelledby="dsp-ct" tabindex="-1">
         <h3 class="h6" id="dsp-ct">Confirm dispatch</h3><div id="dsp-summary" class="small mb-2"></div>
         <button type="button" id="dsp-yes" class="btn btn-danger">Yes, send now</button> <button type="button" id="dsp-no" class="btn btn-outline-secondary">Go back</button></div>
     </div>
+    <div id="dsp-done" class="alert alert-success small mb-0 d-none"></div>
     <div id="dsp-msg" class="mt-2" role="alert"></div>
   </div>
 </section>
