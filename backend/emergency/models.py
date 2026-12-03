@@ -297,3 +297,55 @@ class VerificationRun(models.Model):
 
     class Meta:
         ordering = ["-finished_at", "-id"]
+
+
+class AmbulanceAssessment(models.Model):
+    """An operator's decision on whether an ambulance is needed. Rows are only ever added: the newest one counts and
+    the older ones stay as history."""
+
+    class Outcome(models.TextChoices):
+        REQUIRED = "required", "Ambulance required"
+        RECOMMENDED = "recommended", "Ambulance recommended"
+        MORE_INFO = "more_info", "Additional information required"
+        ALTERNATIVE = "alternative", "Alternative response may be appropriate"
+        URGENT_REVIEW = "urgent_review", "Urgent human review required"
+
+    ALLOWS_DISPATCH = ("required", "recommended", "urgent_review")
+
+    emergency = models.ForeignKey(EmergencyRequest, on_delete=models.PROTECT, related_name="assessments")
+    operator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    outcome = models.CharField(max_length=15, choices=Outcome.choices)
+    reason = models.CharField(max_length=500)
+    evidence = models.JSONField(default=list, blank=True, help_text="What the operator says they reviewed")
+    missing_information = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.emergency.reference}: {self.get_outcome_display()}"
+
+    @property
+    def allows_dispatch(self):
+        return self.outcome in self.ALLOWS_DISPATCH
+
+
+class DispatchAuthorization(models.Model):
+    """An operator pressed SEND AMBULANCE TO PATIENT. It records permission to go, not that the ambulance left:
+    departure and arrival are separate status changes in StatusLog."""
+    emergency = models.ForeignKey(EmergencyRequest, on_delete=models.PROTECT, related_name="authorizations")
+    assignment = models.OneToOneField("ambulances.AmbulanceAssignment", on_delete=models.PROTECT,
+                                      related_name="authorization")
+    assessment = models.ForeignKey(AmbulanceAssessment, on_delete=models.PROTECT, related_name="+")
+    operator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    reason = models.CharField(max_length=500)
+    location_note = models.CharField(max_length=255, blank=True)
+    request_key = models.CharField(max_length=64, unique=True, help_text="Repeated clicks send the same key")
+    authorized_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-authorized_at"]
+
+    def __str__(self):
+        return f"{self.emergency.reference}: {self.assignment.ambulance.plate_number}"

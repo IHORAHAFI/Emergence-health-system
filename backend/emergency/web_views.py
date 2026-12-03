@@ -18,8 +18,8 @@ from accounts.models import User
 from ambulances.models import Ambulance, AmbulanceAssignment
 from hospitals.models import Hospital
 from notifications.models import Notification
-from . import services
-from .models import EmergencyRequest, EmergencyVerification, StatusLog
+from . import dispatch_center as dc, services
+from .models import AmbulanceAssessment, EmergencyRequest, EmergencyVerification, StatusLog
 
 STAFF = ("admin", "operator", "hospital")
 DISPATCH = ("admin", "operator")
@@ -82,6 +82,7 @@ def dashboard(request):
         "hospitals": Hospital.objects.filter(is_active=True).count(),
         "patients": User.objects.filter(role="patient").count(),
         "professionals": User.objects.filter(role="hospital").count(),
+        "operators": User.objects.filter(role="operator", is_active=True).count(), **dc.counts(qs),
         "pending_approvals": User.objects.filter(role="hospital", is_approved=False).count(),
     }
     # Chart data: all from the database, never sample values.
@@ -170,8 +171,9 @@ def emergencies_list(request):
 
 @staff_required
 def emergency_detail(request, pk):
+    from patient_monitoring import services as mon
     em = get_object_or_404(_scope(request.user), pk=pk)
-    nxt = sorted(services.ALLOWED_TRANSITIONS.get(em.status, []))
+    nxt = sorted(services.ALLOWED_TRANSITIONS.get(em.status, set()) - {"assigned"})
     if not _is_dispatcher(request.user):
         nxt = [s for s in nxt if s in ("arrived", "completed")]
     return render(request, "dashboard/detail.html", {
@@ -181,7 +183,10 @@ def emergency_detail(request, pk):
         "assignments": em.assignments.select_related("ambulance", "assigned_by"),
         "notifications": em.notifications.select_related("recipient", "hospital")[:30],
         "available_ambulances": Ambulance.objects.filter(status="available").count(),
-        "journey": em.journeys.first(),
+        "journey": em.journeys.first(), "outcomes": AmbulanceAssessment.Outcome.choices,
+        "assessments": em.assessments.select_related("operator"), "auto_dispatch": dc.auto_dispatch_enabled(),
+        "vitals": em.vitals.select_related("device")[:8], "consent": mon.has_consent(em),
+        "previous": EmergencyRequest.objects.filter(patient=em.patient).exclude(pk=em.pk)[:5],
     })
 
 
@@ -219,6 +224,8 @@ def emergency_action(request, pk):
         elif act == "dispatch" and dispatcher:
             if em.status not in ("pending", "assigned"):
                 raise ValueError("Only pending or assigned emergencies can be (re)dispatched.")
+            if not dc.auto_dispatch_enabled():
+                raise ValueError("Choose the ambulance and press SEND AMBULANCE TO PATIENT.")
             services.dispatch(em, request.POST.get("hospital_id") or None, request.user)
             if not em.assigned_ambulance_id or em.status == "pending":
                 messages.warning(request, "No ambulance is available right now - request stays pending.")

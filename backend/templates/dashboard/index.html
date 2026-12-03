@@ -77,6 +77,11 @@
   <span class="status-pill warning">{{ stats.review }} need review</span>
   <span class="status-pill danger">{{ stats.high }} critical or high</span>
   <span class="status-pill secondary">{{ stats.accepted }} accepted</span>
+  <span class="status-pill danger">{{ stats.awaiting_decision }} need a decision</span>
+  <span class="status-pill danger">{{ stats.awaiting_ambulance }} need an ambulance</span>
+  {% if stats.delayed %}<span class="status-pill danger">{{ stats.delayed }} waiting over 15 min</span>{% endif %}
+  <span class="status-pill secondary">{{ stats.authorized }} ambulance assigned</span>
+  <span class="status-pill secondary">{{ stats.reached }} patients reached</span>
   <span class="status-pill secondary">{{ stats.assigned }} with ambulance</span>
   <span class="status-pill secondary">{{ stats.dispatched }} on the move</span>
   <a class="status-pill secondary" href="{% url 'emergencies' %}?status=completed">{{ stats.completed }} resolved</a>
@@ -159,6 +164,7 @@
 <div class="d-flex flex-wrap gap-2 mt-3 small">
   <a class="status-pill secondary" href="{% url 'hospital_list' %}"><i class="bi bi-hospital" aria-hidden="true"></i> {{ stats.hospitals }} hospitals</a>
   <a class="status-pill secondary" href="{% url 'patient_list' %}"><i class="bi bi-people" aria-hidden="true"></i> {{ stats.patients }} patients</a>
+  <span class="status-pill secondary"><i class="bi bi-headset" aria-hidden="true"></i> {{ stats.operators }} operators</span>
   <a class="status-pill {% if stats.pending_approvals %}danger{% else %}secondary{% endif %}" href="{% url 'approvals' %}"><i class="bi bi-person-badge" aria-hidden="true"></i> {{ stats.professionals }} professionals{% if stats.pending_approvals %} · {{ stats.pending_approvals }} to approve{% endif %}</a>
 </div>
 {% endif %}

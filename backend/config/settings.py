@@ -97,6 +97,9 @@ else:
         "NAME": BASE_DIR / "db.sqlite3",
     }}
 
+if "sqlite" in DATABASES["default"]["ENGINE"]:  # writers wait for each other instead of "database is locked"
+    DATABASES["default"]["OPTIONS"] = {"transaction_mode": "IMMEDIATE", "timeout": 20}
+
 AUTH_USER_MODEL = "accounts.User"
 
 TIME_ZONE = "Africa/Kigali"
@@ -143,6 +146,9 @@ REST_FRAMEWORK = {
 }
 
 # Automatic verification of emergencies (emergency/verification.py): thread (normal) | inline (tests) | off
+# Operators send ambulances (emergency/dispatch_center.py). True brings back automatic sending without an operator.
+# Older tests were written for automatic sending; test_dispatch.py turns it off.
+EMERGENCY_AUTO_DISPATCH = TESTING or os.getenv("EMERGENCY_AUTO_DISPATCH", "False") == "True"
 VERIFICATION_MODE = "inline" if TESTING else os.getenv("VERIFICATION_MODE", "thread")
 EMERGENCY_AI_SUMMARY = os.getenv("EMERGENCY_AI_SUMMARY", "1") == "1"  # Claude summary, only with ANTHROPIC_API_KEY
 SIMPLE_JWT = {

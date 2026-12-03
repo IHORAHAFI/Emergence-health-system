@@ -1,0 +1,95 @@
+// Operator decision + SEND AMBULANCE TO PATIENT. Success is shown only after the server confirmed it.
+(function () {
+  window.Dispatch = {attach(o) {
+    const $ = id => document.getElementById(id), E = App.esc;
+    let st = null, chosen = null, busy = false, key = null;
+    const msg = (t, c) => { $('dsp-msg').innerHTML = t ? `<div class="alert alert-${c} py-2 small mb-0">${E(t)}</div>` : ''; };
+    const dt = s => new Date(s).toLocaleString();
+    const confirming = () => !$('dsp-confirm').classList.contains('d-none');
+    const closeConfirm = () => $('dsp-confirm').classList.add('d-none');
+    async function call(path, body) {
+      const r = await fetch(o.base + path, body ? {method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': App.csrf()}} : {credentials: 'same-origin'});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error([].concat(d.detail || 'The server could not do this.').join(' ')), {answered: r.status < 500});
+      return d;
+    }
+    function button() {
+      const b = $('dsp-btn'), amb = st.ambulances.find(a => a.id === chosen && a.eligible);
+      let s = 'READY TO DISPATCH', ok = true;
+      if (busy) [s, ok] = ['DISPATCHING...', false];
+      else if (st.assignment && !$('dsp-replace').checked) [s, ok] = [`ALREADY ASSIGNED: ${st.assignment.ambulance}`, false];
+      else if (!st.assessment || !st.assessment.allows_dispatch) [s, ok] = ['DISABLED: save a decision that an ambulance is needed', false];
+      else if (!st.ambulances.some(a => a.eligible)) [s, ok] = ['DISABLED: no ambulance is available', false];
+      else if (!amb) [s, ok] = ['DISABLED: choose an ambulance', false];
+      else if (!st.located && !$('dsp-note').value.trim()) [s, ok] = ['DISABLED: write where the ambulance should go', false];
+      b.disabled = !ok; $('dsp-state').textContent = s;
+      if (!ok && !busy) closeConfirm();
+    }
+    function render(d) {
+      st = d;
+      if (chosen && !d.ambulances.some(a => a.id === chosen && a.eligible)) { chosen = null; key = null; }
+      if (!chosen) { const r = d.ambulances.find(a => a.recommended); chosen = r ? r.id : null; }
+      $('dsp-stage').innerHTML = `<span class="badge text-bg-dark">${E(d.stage.replaceAll('_', ' '))}</span>`
+        + (d.movement_simulated ? ' <span class="badge badge-sim">SIMULATED MOVEMENT</span>' : '');
+      const g = d.suggestion, a = d.assessment;
+      $('dsp-suggest').innerHTML = `<div class="alert alert-${g.urgent ? 'danger' : 'secondary'} py-2 small mb-0">`
+        + (g.urgent ? '<b>May be life-threatening. Act now; do not wait for more data.</b><br>' : '')
+        + `<b>Suggestion:</b> ${E(g.label)}. ${g.why.map(E).join(', ')}<br><span class="text-muted">${E(g.note)}</span></div>`;
+      $('dsp-current').innerHTML = (a ? `<b>Saved:</b> ${E(a.label)} by ${E(a.operator)}, ${dt(a.at)}. ${E(a.reason)}` : 'No decision saved yet.')
+        + (d.authorization ? `<br><b>Dispatch authorized</b> by ${E(d.authorization.operator)}, ${dt(d.authorization.at)}` : '');
+      const open = ['pending', 'assigned'].includes(d.status);
+      $('dsp-send').classList.toggle('d-none', !open); $('dsp-assess').classList.toggle('d-none', !open);
+      $('dsp-replace-box').classList.toggle('d-none', !d.assignment);
+      $('dsp-list').innerHTML = d.ambulances.map(x => `<label class="d-block border rounded p-2 mb-1 small ${x.eligible ? '' : 'opacity-50'}">
+        <input type="radio" name="dsp-amb" value="${x.id}" ${x.eligible ? '' : 'disabled'} ${x.id === chosen ? 'checked' : ''}>
+        <b>${E(x.plate)}</b> ${E(x.type)} · ${E(x.status_display)}${x.distance_km != null ? ` · ${x.distance_km} km in a straight line` : ''}
+        ${x.position_simulated ? '<span class="badge badge-sim">SIMULATED POSITION</span>' : ''}
+        <br><span class="text-muted">${E(x.hospital || 'No base hospital')} · Driver: ${E(x.driver || 'not recorded')}</span>
+        ${x.recommended ? `<br><span class="text-success">Recommended: ${E(x.why)}</span>` : ''}</label>`).join('') || '<span class="small text-muted">No ambulances.</span>';
+      $('dsp-list').querySelectorAll('input').forEach(i => i.onchange = () => { chosen = +i.value; key = null; closeConfirm(); button(); });
+      button();
+    }
+    async function refresh() {  // never redraw under an open confirmation
+      if (busy || confirming()) return;
+      const d = await call('dispatch-state/');
+      if (!busy && !confirming()) render(d);
+    }
+    $('dsp-assess').onsubmit = async ev => {
+      ev.preventDefault(); const f = ev.target, b = f.querySelector('button'); b.disabled = true; msg('');
+      try {
+        render(await call('assess/', {outcome: f.outcome.value, reason: f.reason.value, missing: f.missing.value,
+          evidence: [...f.querySelectorAll('[name=evidence]:checked')].map(i => i.value)}));
+        msg('Decision saved.', 'success');
+      } catch (e) { msg(e.message, 'danger'); } finally { b.disabled = false; }
+    };
+    $('dsp-note').oninput = $('dsp-replace').onchange = $('dsp-hospital').onchange = () => { key = null; closeConfirm(); button(); };
+    $('dsp-btn').onclick = () => {
+      const x = st.ambulances.find(a => a.id === chosen);
+      key = key || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random());
+      $('dsp-summary').innerHTML = [['Patient', o.who], ['Request', st.reference], ['Location', [o.where, $('dsp-note').value].filter(Boolean).join(' - ')],
+        ['Ambulance', `${x.plate} (${x.status_display})`], ['Driver', x.driver || 'not recorded'],
+        ['Hospital', $('dsp-hospital').selectedOptions[0].text], ['Decision', st.assessment.label], ['Reason', st.assessment.reason]]
+        .map(r => `<div><b>${r[0]}:</b> ${E(r[1])}</div>`).join('');
+      $('dsp-confirm').classList.remove('d-none'); $('dsp-confirm').focus();
+    };
+    $('dsp-no').onclick = closeConfirm;
+    $('dsp-yes').onclick = async () => {
+      if (busy) return;
+      busy = true; $('dsp-yes').disabled = true; button(); msg('');
+      try {
+        const d = await call('send-ambulance/', {ambulance: chosen, reason: st.assessment.reason, request_key: key, confirmed: true,
+          location_note: $('dsp-note').value, hospital: $('dsp-hospital').value || null, replace: $('dsp-replace').checked});
+        busy = false; key = null; closeConfirm(); $('dsp-replace').checked = false; render(d);
+        msg(`DISPATCHED: the server saved the order${d.assignment ? ' for ' + d.assignment.ambulance : ''}. The crew still has to confirm it left.`, 'success');
+        setTimeout(() => location.reload(), 2500);
+      } catch (e) {  // no clear answer: keep the key, so trying again cannot send a second ambulance
+        busy = false; closeConfirm();
+        if (e.answered) key = null;
+        msg('FAILED: ' + (e.answered ? e.message : 'no clear answer from the server. It may have been saved; you can safely try again.'), 'danger');
+        refresh().catch(() => {});
+      } finally { $('dsp-yes').disabled = false; }
+    };
+    App.live(refresh, {interval: 5000, slowInterval: 10000});
+  }};
+})();

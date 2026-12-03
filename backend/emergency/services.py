@@ -25,7 +25,7 @@ S = EmergencyRequest.Status
 A = Ambulance.Status
 
 ALLOWED_TRANSITIONS = {
-    "pending": {"assigned", "cancelled"},
+    "pending": {"assigned", "completed", "cancelled"},
     "assigned": {"en_route", "cancelled"},
     "en_route": {"on_scene", "cancelled"},
     "on_scene": {"transporting", "completed", "cancelled"},
@@ -250,8 +250,13 @@ def create_emergency(patient, data, allow_duplicate=False, auto_dispatch=True):
     log_status(em, note, patient)
     profile = getattr(patient, "patient_profile", None)
     try:
-        if auto_dispatch:
+        if auto_dispatch and getattr(settings, "EMERGENCY_AUTO_DISPATCH", False):
             dispatch(em)
+        elif auto_dispatch:
+            log_status(em, "Waiting for an operator to decide about an ambulance")
+            notify_user(patient, "Request received",
+                        f"{em.reference}: operators have been alerted and will review your request. "
+                        f"If it is life-threatening, also call {settings.EMERGENCY_HOTLINE}.", em, sms_too=True)
         else:  # e.g. automatic incident without a confirmed location: a human must confirm where to send help
             log_status(em, "Not dispatched automatically: location not confirmed - operator must contact the patient")
             notify_responders(f"LOCATION NEEDED {em.reference}", emergency_summary(em), em)
@@ -324,9 +329,17 @@ def request_info(em, operator, question):
 
 @transaction.atomic
 def update_status(em, new_status, by=None, note=""):
+    EmergencyRequest.objects.select_for_update().get(pk=em.pk)
+    em.refresh_from_db()  # two people may act on the same request
     if new_status not in ALLOWED_TRANSITIONS.get(em.status, set()):
         raise ValueError(f"Cannot change status from {em.get_status_display()} to {new_status}")
-    em.status = new_status
+    if new_status == "assigned" and not open_assignment(em):
+        raise ValueError("Choose an ambulance and send it first.")
+    if em.status == "pending" and new_status == "completed":
+        a = em.assessments.first()
+        if a is None or a.outcome != "alternative" or not note.strip():
+            raise ValueError("To close without an ambulance, record \"Alternative response\" and write a note.")
+    old_status, em.status = em.status, new_status
     if new_status in AMBULANCE_FOR_STATUS and em.assigned_ambulance_id:
         Ambulance.objects.filter(pk=em.assigned_ambulance_id).update(status=AMBULANCE_FOR_STATUS[new_status])
     if new_status in ("arrived", "completed"):
@@ -339,7 +352,7 @@ def update_status(em, new_status, by=None, note=""):
         from . import journey
         journey.close_for_emergency(em, f"Emergency marked {new_status}")
     em.save()
-    log_status(em, note, by)
+    log_status(em, f"{old_status} -> {new_status}" + (f": {note}" if note else ""), by)
     notify_user(em.patient, f"Emergency {em.reference} update", f"Status: {em.get_status_display()}", em)
     nudge_operators(em)
     if new_status in ("transporting", "cancelled") and em.assigned_hospital:

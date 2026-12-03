@@ -90,3 +90,19 @@ Also run usability tests with 5–10 users on the mobile app (SUS questionnaire)
 - Synthetic training data; use real, de-identified, ethically approved data.
 - Polling for live tracking; WebSockets (Django Channels) can replace it.
 - Integration with Rwanda's 912 / SAMU would require an official partnership.
+
+## Operator decision and ambulance dispatch
+
+Code: `backend/emergency/dispatch_center.py`, page: `templates/dashboard/_dispatch.html`, tests: `emergency/test_dispatch.py`.
+
+1. A request is saved as `pending`. Operators are alerted and verification starts. No ambulance is sent.
+2. An operator saves a decision (`AmbulanceAssessment`). Old decisions are kept.
+3. The operator chooses an ambulance, presses SEND AMBULANCE TO PATIENT and confirms.
+4. One transaction saves the assignment and the `DispatchAuthorization`. Messages go out afterwards; a failed message
+   does not undo the dispatch. A repeated `request_key` never sends twice.
+5. Departure, arrival, collection and hospital arrival are separate status changes. Simulated ones say SIMULATION.
+
+API (operators and administrators): `GET /api/emergencies/<id>/dispatch-state/`, `POST .../assess/`,
+`POST .../send-ambulance/`.
+
+`EMERGENCY_AUTO_DISPATCH=True` brings back automatic sending. The default is off, so an operator must always be on duty.

@@ -1,12 +1,16 @@
 from django.contrib import admin
 
-from .models import EmergencyRequest, EmergencyVerification, StatusLog, VerificationRun
+from .models import AmbulanceAssessment, DispatchAuthorization, EmergencyRequest, EmergencyVerification, StatusLog, VerificationRun
 
 
 class StatusLogInline(admin.TabularInline):
     model = StatusLog
     extra = 0
     readonly_fields = ("status", "note", "by", "at")
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(EmergencyRequest)
@@ -26,6 +30,19 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AmbulanceAssessment)
+class AssessmentAdmin(ReadOnlyAdmin):
+    list_display = ("emergency", "outcome", "operator", "reason", "created_at")
+
+
+@admin.register(DispatchAuthorization)
+class AuthorizationAdmin(ReadOnlyAdmin):
+    list_display = ("emergency", "assignment", "operator", "reason", "authorized_at")
 
 
 @admin.register(EmergencyVerification)

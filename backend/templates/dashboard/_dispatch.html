@@ -1,0 +1,40 @@
+<section class="card mb-3 border-danger" aria-labelledby="dsp-title" id="dispatch-panel">
+  <div class="card-header d-flex flex-wrap gap-2 align-items-center"><h2 class="h6 mb-0" id="dsp-title"><i class="bi bi-truck-front" aria-hidden="true"></i> Ambulance decision and dispatch</h2><span id="dsp-stage"></span></div>
+  <div class="card-body p-3">
+    <div id="dsp-suggest" class="mb-2"></div>
+    <h3 class="h6">1. Is an ambulance needed?</h3>
+    <div id="dsp-current" class="small mb-2" aria-live="polite"></div>
+    <form id="dsp-assess" class="mb-3">
+      <label class="form-label small mb-1" for="dsp-outcome">Your decision</label>
+      <select id="dsp-outcome" name="outcome" class="form-select form-select-sm mb-2" required><option value="">Choose...</option>{% for v,l in outcomes %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      <label class="form-label small mb-1" for="dsp-reason">Reason</label>
+      <textarea id="dsp-reason" name="reason" class="form-control form-control-sm mb-2" maxlength="500" rows="2" required></textarea>
+      <fieldset class="small mb-2"><legend class="small mb-1">What you reviewed</legend>
+        <label class="me-2"><input type="checkbox" name="evidence" value="Symptoms"> Symptoms</label>
+        <label class="me-2"><input type="checkbox" name="evidence" value="Vital signs"> Vital signs</label>
+        <label class="me-2"><input type="checkbox" name="evidence" value="Location"> Location</label>
+        <label class="me-2"><input type="checkbox" name="evidence" value="Medical history"> Medical history</label>
+        <label class="me-2"><input type="checkbox" name="evidence" value="Verification"> Verification</label>
+        <label class="me-2"><input type="checkbox" name="evidence" value="AI summary"> AI summary</label>
+        <label class="me-2"><input type="checkbox" name="evidence" value="Spoke to patient"> Spoke to patient</label></fieldset>
+      <label class="form-label small mb-1" for="dsp-missing">Missing information (sent to the patient as a question if you choose "Additional information required")</label>
+      <input id="dsp-missing" name="missing" class="form-control form-control-sm mb-2" maxlength="200">
+      <button class="btn btn-sm btn-primary">Save decision</button>
+    </form>
+    <div id="dsp-send">
+      <h3 class="h6">2. Choose an ambulance</h3>
+      <div id="dsp-list" class="mb-2"></div>
+      <label class="form-label small mb-1" for="dsp-hospital">Hospital</label>
+      <select id="dsp-hospital" class="form-select form-select-sm mb-2"><option value="">Use the current or recommended hospital</option>{% for h in hospitals %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}</select>
+      <label class="form-label small mb-1" for="dsp-note">Where to go (needed when the location is unknown)</label>
+      <input id="dsp-note" class="form-control form-control-sm mb-2" maxlength="255">
+      <label class="small mb-2 d-none" id="dsp-replace-box"><input type="checkbox" id="dsp-replace"> Replace the ambulance already assigned</label>
+      <button type="button" id="dsp-btn" class="btn btn-danger btn-lg w-100" disabled><i class="bi bi-truck-front-fill" aria-hidden="true"></i> SEND AMBULANCE TO PATIENT</button>
+      <div class="small text-muted mt-1" id="dsp-state" role="status"></div>
+      <div id="dsp-confirm" class="border border-danger rounded p-3 mt-2 d-none" role="alertdialog" aria-labelledby="dsp-ct" tabindex="-1">
+        <h3 class="h6" id="dsp-ct">Confirm dispatch</h3><div id="dsp-summary" class="small mb-2"></div>
+        <button type="button" id="dsp-yes" class="btn btn-danger">Yes, send now</button> <button type="button" id="dsp-no" class="btn btn-outline-secondary">Go back</button></div>
+    </div>
+    <div id="dsp-msg" class="mt-2" role="alert"></div>
+  </div>
+</section>

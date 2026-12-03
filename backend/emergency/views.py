@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from ai_recommendation.priority import predict_priority
 from ai_recommendation.recommender import recommend_hospitals
-from . import services
+from . import dispatch_center as dc, services
 from .models import EmergencyRequest
 from .serializers import (ConfirmSerializer, DispatchSerializer, EmergencyCreateSerializer, EmergencySerializer,
                           PriorityOverrideSerializer, StatusUpdateSerializer)
@@ -180,8 +180,43 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         ser.is_valid(raise_exception=True)
         if em.status not in ("pending", "assigned"):
             raise ValidationError("Only pending or assigned emergencies can be (re)dispatched.")
+        if not dc.auto_dispatch_enabled():
+            raise ValidationError("Use send-ambulance: an operator must choose and confirm the ambulance.")
         services.dispatch(em, ser.validated_data.get("hospital_id"), request.user)
         return Response(self._out(em))
+
+    def _dispatcher(self):
+        if not dc.is_dispatcher(self.request.user):
+            raise PermissionDenied("Only operators and administrators can do this.")
+        return self.get_object()
+
+    @action(detail=True, methods=["get"], url_path="dispatch-state")
+    def dispatch_state(self, request, pk=None):
+        return Response(dc.state(self._dispatcher()))
+
+    @action(detail=True, methods=["post"])
+    def assess(self, request, pk=None):
+        """Operator records whether an ambulance is needed."""
+        em, d = self._dispatcher(), request.data
+        try:
+            dc.assess(em, request.user, d.get("outcome"), d.get("reason"), d.get("evidence") or [], d.get("missing"))
+        except ValueError as e:
+            raise ValidationError({"detail": str(e)})
+        return Response(dc.state(em), status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="send-ambulance")
+    def send_ambulance(self, request, pk=None):
+        """SEND AMBULANCE TO PATIENT."""
+        em, d = self._dispatcher(), request.data
+        try:
+            _auth, created = dc.send(em, request.user, d.get("ambulance"), d.get("reason"), d.get("request_key"),
+                                     d.get("confirmed"), d.get("location_note"), d.get("hospital"), d.get("replace"))
+        except dc.DispatchError as e:
+            code = status.HTTP_409_CONFLICT if e.code != "not_ready" else status.HTTP_400_BAD_REQUEST
+            return Response({"detail": str(e), "code": e.code}, status=code)
+        em = self.get_object()
+        return Response({**dc.state(em), "created": created},
+                        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 @api_view(["POST"])
