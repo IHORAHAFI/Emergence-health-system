@@ -292,12 +292,11 @@ def paramedic_action(request):
         amb.save(update_fields=["status"])
         messages.success(request, f"Ambulance is now {amb.get_status_display()}.")
     elif act == "location":
+        from . import journey
         try:
-            amb.latitude, amb.longitude = float(request.POST["lat"]), float(request.POST["lng"])
-            amb.location_is_simulated = False  # real device GPS from now on
-            amb.save()
+            journey.real_gps(amb, float(request.POST["lat"]), float(request.POST["lng"]))
             messages.success(request, "Live GPS position sent.")
-        except (KeyError, ValueError):
+        except (KeyError, ValueError, journey.JourneyError):
             messages.error(request, "Invalid position.")
     return redirect("paramedic_home")
 

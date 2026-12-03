@@ -102,7 +102,6 @@
         const d = await call('send-ambulance/', {ambulance: chosen, reason: st.assessment.reason, request_key: key, confirmed: true,
           location_note: $('dsp-note').value, hospital: $('dsp-hospital').value || null, replace: $('dsp-replace').checked});
         busy = false; key = null; closeConfirm(); $('dsp-replace').checked = false; render(d);
-        setTimeout(() => location.reload(), 6000);
       } catch (e) {  // no clear answer: keep the key, so trying again cannot send a second ambulance
         busy = false; closeConfirm();
         if (e.answered) key = null;

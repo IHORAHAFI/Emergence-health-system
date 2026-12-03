@@ -106,3 +106,10 @@ API (operators and administrators): `GET /api/emergencies/<id>/dispatch-state/`,
 `POST .../send-ambulance/`.
 
 `EMERGENCY_AUTO_DISPATCH=True` brings back automatic sending. The default is off, so an operator must always be on duty.
+
+### Emergency details page
+
+`templates/dashboard/detail.html` and `static/js/emergency-page.js` show six sections from one feed
+(`emergency/situation.py`). Leaflet and OpenStreetMap draw the map. Simulated journeys draw their own labelled route;
+ambulances with crew GPS get a road route from the routing service. A step recorded by a person ends the simulation.
+Crew GPS marks an ambulance as real. Tests: `emergency/test_situation.py`.

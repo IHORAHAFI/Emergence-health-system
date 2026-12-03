@@ -351,6 +351,9 @@ def update_status(em, new_status, by=None, note=""):
     if new_status in ("arrived", "completed", "cancelled"):
         from . import journey
         journey.close_for_emergency(em, f"Emergency marked {new_status}")
+    elif by is not None:
+        from . import journey
+        journey.close_for_emergency(em, f"{by.get_full_name() or by.username} recorded: {em.get_status_display()}")
     em.save()
     log_status(em, f"{old_status} -> {new_status}" + (f": {note}" if note else ""), by)
     notify_user(em.patient, f"Emergency {em.reference} update", f"Status: {em.get_status_display()}", em)

@@ -114,7 +114,8 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         else:
             notify_user(em.patient, f"Message from the {u.get_role_display().lower()} - {em.reference}",
                         f"{name}: {text}", em)
-            services.log_status(em, f"Message from {u.get_role_display()}: {text[:150]}", u)
+            services.log_status(em, f"Message from {u.get_role_display()}: {text[:200]}", u)
+            services.nudge_operators(em)
         return Response({"status": "sent"})
 
     @action(detail=True, methods=["post"])
@@ -204,6 +205,16 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         except ValueError as e:
             raise ValidationError({"detail": str(e)})
         return Response(dc.state(em), status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def note(self, request, pk=None):
+        """Operator adds a note to the history."""
+        em, text = self._dispatcher(), str(request.data.get("text", "")).strip()[:200]
+        if not text:
+            raise ValidationError("Write a note.")
+        services.log_status(em, f"Note: {text}", request.user)
+        services.nudge_operators(em)
+        return Response({"status": "saved"}, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="send-ambulance")
     def send_ambulance(self, request, pk=None):

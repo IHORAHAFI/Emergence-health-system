@@ -201,7 +201,7 @@
       if (busy) return; busy = true;
       try {
         const r = await fetch(opts.url, {credentials: 'same-origin'});
-        if (r.ok) apply(await r.json());
+        if (r.ok) { const txt = await r.text(); apply(txt ? JSON.parse(txt) : null); }  // empty answer = no journey
       } finally { busy = false; }
     }
     // WebSocket nudges (Django Channels) + polling fallback; the server state is re-read on every reconnect

@@ -45,7 +45,7 @@ def journey_for_emergency(request, ref):
     em = get_object_or_404(EmergencyRequest.objects.select_related("assigned_ambulance"), reference=ref)
     if not can_view(request.user, em):
         return Response({"detail": "Not allowed."}, status=403)
-    j = journey.visible_to(request.user).filter(emergency=em).first()
+    j = journey.visible_to(request.user).filter(emergency=em).exclude(status=J.CANCELLED).first()
     return Response(_out(j) if j else None)
 
 

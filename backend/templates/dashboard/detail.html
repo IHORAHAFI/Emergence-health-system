@@ -3,158 +3,121 @@
 {% block title %}{{ em.reference }}{% endblock %}
 {% block page_title %}{{ em.reference }}{% endblock %}
 {% block content %}
-<a href="{% url 'dashboard' %}">&larr; Dashboard</a>
-<h2 class="h3 mt-2">{{ em.reference }} - {{ em.get_emergency_type_display }}
-  <span class="badge prio-{{ em.priority }}">{{ em.priority }}</span>
-  {% if em.is_simulated %}<span class="badge badge-sim">SIMULATED</span>{% endif %}</h2>
-<div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card p-3 mb-3">
-      <p class="mb-1"><b>Status:</b> {{ em.get_status_display }} · created {{ em.created_at|date:"d M Y H:i" }}</p>
-      <p class="mb-1"><b>Patient:</b> {{ em.patient.get_full_name|default:em.patient.username }} · <a href="tel:{{ em.contact_phone }}">{{ em.contact_phone|default:em.patient.phone }}</a> · age {{ em.age|default:"?" }}</p>
-      {% with p=em.patient.patient_profile %}{% if p %}<p class="mb-1 small"><b>Medical:</b> blood {{ p.blood_group|default:"?" }} · allergies: {{ p.allergies|default:"none recorded" }} · conditions: {{ p.chronic_conditions|default:"none recorded" }} · emergency contact: {{ p.emergency_contact_name }} {{ p.emergency_contact_phone }}</p>{% endif %}{% endwith %}
-      <p class="mb-1 small"><b>Symptoms:</b> conscious {{ em.conscious|yesno }}, breathing difficulty {{ em.breathing_difficulty|yesno }}, severe bleeding {{ em.severe_bleeding|yesno }}, chest pain {{ em.chest_pain|yesno }}, pain {{ em.pain_level }}/10, pregnant {{ em.pregnant|yesno }}</p>
-      {% if em.patient_name or em.gender %}<p class="mb-1 small"><b>Person needing help:</b> {{ em.patient_name|default:"-" }}{% if em.age %} · {{ em.age }} y{% endif %}{% if em.gender %} · {{ em.gender }}{% endif %}</p>{% endif %}
-      <p class="mb-1 small"><b>Description:</b> {{ em.description|default:"-" }}</p>
-      {% if em.symptoms %}<p class="mb-1 small"><b>Reported symptoms:</b> {{ em.symptoms }}</p>{% endif %}
-      <p class="mb-1 small"><b>Reported condition:</b> {{ em.get_patient_condition_display }}{% if em.seizure %} · <span class="text-danger">seizure</span>{% endif %}{% if em.head_injury %} · <span class="text-danger">head injury</span>{% endif %}
-        · <b>Services:</b> {% if em.request_ambulance %}ambulance{% endif %}{% if em.request_ambulance and em.request_medical_advice %} + {% endif %}{% if em.request_medical_advice %}<span class="text-primary fw-semibold">medical advice requested</span>{% endif %}</p>
-      <p class="mb-1 small"><b>Location:</b> {% if em.location_source != "none" %}{{ em.latitude|floatformat:5 }}, {{ em.longitude|floatformat:5 }} ·{% endif %} {{ em.get_location_source_display }}{% if em.location_accuracy_m %} (±{{ em.location_accuracy_m|floatformat:0 }} m){% endif %}{% if em.location_description %} · {{ em.location_description }}{% endif %}</p>
-      <p class="mb-1 small"><b>Priority:</b> {{ em.priority }} · {% if em.triage_method == 'ml_model' %}AI model, confidence {{ em.ai_confidence }}{% elif em.triage_method == 'rule_fallback' %}<span class="text-warning">AI unavailable - rule-based fallback</span>{% else %}set by operator{% endif %}{% if em.priority_overridden %} · <i>overridden</i>{% endif %}</p>
-      <p class="mb-1"><b>Vital signs:</b> {% with v=em.vitals.first %}{% include "monitoring/_vitals.html" with r=v %}{% if v %} <span class="badge risk-{{ v.risk }}">NEWS2 {{ v.news2_score }}</span>{% endif %}{% endwith %} · <a href="{% url 'vitals_detail' em.reference %}">open monitor</a></p>
-      <p class="mb-1"><b>Hospital:</b> {{ em.assigned_hospital.name|default:"-" }}</p>
-      <p class="mb-0"><b>Ambulance:</b> {{ em.assigned_ambulance.plate_number|default:"none" }}
-        {% if em.assigned_ambulance %}({{ em.assigned_ambulance.get_ambulance_type_display }}, {% if em.eta_minutes is not None %}{{ em.ambulance_distance_km }} km, ETA {{ em.eta_minutes }} min{% else %}ETA unknown{% endif %}){% endif %}
-        {% if em.status == 'pending' %}<span class="text-muted small"> · {{ available_ambulances }} available now</span>{% endif %}</p>
+{% with who=em.patient.get_full_name|default:em.patient.username phone=em.contact_phone|default:em.patient.phone p=em.patient.patient_profile %}
+<a href="{% url 'emergencies' %}" class="small">&larr; Emergency requests</a>
+<div class="card p-3 my-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div>
+      <h1 class="h4 mb-1">{{ who }} <span class="text-muted fw-normal">· {{ em.get_emergency_type_display }}</span>
+        {% if em.is_simulated %}<span class="badge badge-sim">SIMULATED REQUEST</span>{% endif %}</h1>
+      <div class="small text-muted">{{ em.reference }} · created {{ em.created_at|date:"d M Y H:i" }} · <span id="sit-live">connecting…</span></div>
     </div>
-    <div class="card mb-3"><div class="card-header">Vital signs and where they came from</div><ul class="list-group list-group-flush">
-      {% if not consent %}<li class="list-group-item small text-muted">Unavailable: the patient has not agreed to share vital signs.</li>{% else %}
-      {% for r in vitals %}<li class="list-group-item small">{% include "monitoring/_vitals.html" with r=r %} · {{ r.measured_at|date:"d M H:i" }} ·
-        {% if r.is_simulated %}<span class="badge badge-sim">SIMULATED</span>{% elif r.source == "bluetooth" %}<span class="badge text-bg-success">Connected device</span>{% else %}<span class="badge text-bg-secondary">Typed in by hand</span>{% endif %}</li>
-      {% empty %}<li class="list-group-item small text-muted">Unavailable: nothing measured for this request.</li>{% endfor %}{% endif %}</ul></div>
-    {% if previous %}<div class="card mb-3"><div class="card-header">Earlier requests from this patient</div><ul class="list-group list-group-flush">
-      {% for p in previous %}<li class="list-group-item small">{{ p.created_at|date:"d M Y" }} · {{ p.get_emergency_type_display }} · {{ p.get_status_display }}</li>{% endfor %}</ul></div>{% endif %}
-    {% include "dashboard/_verification.html" %}
-    {% if can_dispatch and em.is_active %}{% include "dashboard/_dispatch.html" %}{% endif %}
-    {% if assessments %}<div class="card mb-3"><div class="card-header">Decision history</div><ul class="list-group list-group-flush">
-      {% for a in assessments %}<li class="list-group-item small"><b>{{ a.get_outcome_display }}</b> · {{ a.operator.get_full_name|default:a.operator.username }} · {{ a.created_at|date:"d M H:i" }}<br>{{ a.reason }}{% if a.evidence %}<br><span class="text-muted">Reviewed: {{ a.evidence|join:", " }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
-    <div class="card mb-3"><div class="card-header">AI hospital recommendations (decision support)</div>
-      <div class="table-responsive"><table class="table table-sm mb-0"><tr><th>Hospital</th><th>Score</th><th>km</th><th>ETA</th><th>Why</th></tr>
-      {% for r in em.recommendations %}<tr><td>{{ r.name }}</td><td>{{ r.score }}</td><td>{{ r.distance_km }}</td><td>{{ r.eta_minutes }}m</td><td><small>{{ r.reasons|join:" · " }}</small></td></tr>
-      {% empty %}<tr><td colspan="5" class="small text-muted">No recommendation (AI unavailable or no hospital in range with capacity). Choose a hospital manually.</td></tr>{% endfor %}</table></div></div>
-    <div class="card p-3 d-flex flex-wrap gap-3">
-      {% if can_dispatch and not em.accepted_at and em.status != 'completed' and em.status != 'cancelled' %}
-      <form method="post" action="{% url 'emergency_action' em.id %}">{% csrf_token %}
-        <input type="hidden" name="action" value="accept">
-        <button class="btn btn-sm btn-danger"><i class="bi bi-check2-circle"></i> Accept request (stop alarm)</button></form>
-      {% elif em.accepted_at %}
-      <span class="badge text-bg-success align-self-center"><i class="bi bi-check2-circle"></i> Accepted{% if em.accepted_by %} by {{ em.accepted_by.get_full_name|default:em.accepted_by.username }}{% endif %} · {{ em.accepted_at|date:"H:i" }}</span>
-      {% endif %}
-      {% if next_statuses %}
-      <form method="post" action="{% url 'emergency_action' em.id %}" class="d-flex gap-1 flex-wrap">{% csrf_token %}
-        <input type="hidden" name="action" value="status">
-        <select name="status" class="form-select form-select-sm w-auto">{% for s, label in next_statuses %}<option value="{{ s }}">{{ label }}</option>{% endfor %}</select>
-        <input name="note" class="form-control form-control-sm w-auto" placeholder="note (optional)" maxlength="200">
-        <button class="btn btn-sm btn-primary">Update status</button></form>
-      {% endif %}
-      {% if can_dispatch %}
-      <form method="post" action="{% url 'emergency_action' em.id %}" class="d-flex gap-1">{% csrf_token %}
-        <input type="hidden" name="action" value="priority">
-        <select name="priority" class="form-select form-select-sm w-auto">{% for v,l in priorities %}<option value="{{ v }}" {% if v == em.priority %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-        <button class="btn btn-sm btn-warning">Override priority</button></form>
-      {% if auto_dispatch and em.status in 'pending assigned' %}
-      <form method="post" action="{% url 'emergency_action' em.id %}" class="d-flex gap-1">{% csrf_token %}
-        <input type="hidden" name="action" value="dispatch">
-        <select name="hospital_id" class="form-select form-select-sm w-auto"><option value="">AI choice</option>
-          {% for h in hospitals %}<option value="{{ h.id }}" {% if h.id == em.assigned_hospital_id %}selected{% endif %}>{{ h.name }}</option>{% endfor %}</select>
-        <button class="btn btn-sm btn-danger">{% if em.assigned_ambulance %}Re-dispatch{% else %}Dispatch ambulance{% endif %}</button></form>
-      {% endif %}
-      {% if em.assigned_ambulance.location_is_simulated and em.status in 'assigned en_route transporting' and not journey and auto_dispatch %}
-      <form method="post" action="{% url 'emergency_action' em.id %}">{% csrf_token %}<input type="hidden" name="action" value="simulate">
-        <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-skip-forward"></i> Simulate ambulance movement</button></form>
-      {% endif %}{% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      {% if phone %}<a class="btn btn-sm btn-outline-danger" href="tel:{{ phone }}"><i class="bi bi-telephone-fill" aria-hidden="true"></i> Call patient</a>{% endif %}
+      {% if p.emergency_contact_phone %}<a class="btn btn-sm btn-outline-secondary" href="tel:{{ p.emergency_contact_phone }}"><i class="bi bi-person-lines-fill" aria-hidden="true"></i> Call emergency contact</a>{% endif %}
+      {% if can_dispatch and em.is_active %}<form method="post" action="{% url 'emergency_action' em.id %}" id="sit-accept" class="{% if em.accepted_at %}d-none{% endif %}">{% csrf_token %}<input type="hidden" name="action" value="accept"><button class="btn btn-sm btn-danger"><i class="bi bi-check2-circle" aria-hidden="true"></i> Accept (stop alarm)</button></form>
+      <a class="btn btn-sm btn-danger" href="#sec-d">Send ambulance</a>{% endif %}
     </div>
   </div>
-  <div class="col-lg-6">
-    <div class="card p-2 mb-3"><div id="map" class="map-sm"></div>
-      <div class="px-2 pt-2" id="op-loc" role="status" aria-live="polite">
-        <div class="d-flex flex-wrap align-items-center gap-2"><b class="small">Patient location:</b> <span id="op-loc-badge"></span></div>
-        <div class="small text-muted" id="op-loc-detail"></div>
-        <div class="d-flex gap-2 mt-1">
-          <button type="button" class="btn btn-sm btn-outline-primary" id="op-zoom"><i class="bi bi-crosshair"></i> Zoom to patient</button>
-          <a class="btn btn-sm btn-outline-secondary" id="op-dir" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right"></i> Directions</a>
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="op-fit"><i class="bi bi-arrows-fullscreen"></i> Fit all</button>
-        </div>
-      </div>
-      {% if em.assigned_ambulance %}<small class="text-muted px-2">Ambulance position: {% if em.assigned_ambulance.location_is_simulated %}SIMULATED{% else %}live crew GPS{% endif %}</small>{% endif %}</div>
-    <div class="card mb-3"><div class="card-header d-flex align-items-center gap-2"><i class="bi bi-truck-front"></i> Ambulance journey <span class="badge badge-sim">SIMULATED</span></div>
-      <div class="card-body p-2" id="journey-panel" aria-live="polite"><span class="small text-muted">Loading...</span></div></div>
-    {% include "dashboard/_measurements.html" with emergency=em %}
-    <div class="card mb-3"><div class="card-header">Timeline</div><ul class="list-group list-group-flush">
-      {% for l in logs %}<li class="list-group-item small"><b>{{ l.status }}</b> - {{ l.note }} <span class="text-muted">{{ l.by.username|default:"system" }}</span><span class="text-muted float-end">{{ l.at|date:"H:i:s" }}</span></li>{% endfor %}
-    </ul></div>
-    {% if assignments %}<div class="card mb-3"><div class="card-header">Ambulance assignments</div><ul class="list-group list-group-flush">
-      {% for a in assignments %}<li class="list-group-item small">{{ a.ambulance.plate_number }} · {% if a.distance_km is not None %}{{ a.distance_km }} km · {% endif %}by {{ a.assigned_by.username|default:'system' }} · {{ a.get_outcome_display }} · {{ a.assigned_at|date:"H:i" }}{% if a.released_at %}-{{ a.released_at|date:"H:i" }}{% endif %}</li>{% endfor %}
-    </ul></div>{% endif %}
-    <div class="card"><div class="card-header">Notifications sent for this emergency</div><ul class="list-group list-group-flush">
-      {% for n in notifications %}<li class="list-group-item small"><span class="badge bg-light text-dark">{{ n.get_channel_display }}</span> {% if n.recipient %}{{ n.recipient.username }}{% elif n.hospital %}{{ n.hospital.name }}{% endif %} {{ n.destination }} - <b>{{ n.title }}</b> <span class="badge {% if n.delivery_status == 'sent' %}bg-success{% elif n.delivery_status == 'simulated' %}badge-sim{% else %}bg-warning text-dark{% endif %}">{{ n.get_delivery_status_display }}</span></li>
-      {% empty %}<li class="list-group-item small text-muted">None.</li>{% endfor %}
-    </ul></div>
-  </div>
+  <div id="sit-status" class="row g-2 mt-1" aria-live="polite"></div>
 </div>
+
+<div class="row g-3">
+  <section class="col-lg-6" aria-labelledby="t-a" id="sec-a"><div class="card h-100"><h2 class="h6 card-header mb-0" id="t-a">A. Patient and emergency</h2><div class="card-body p-3">
+    <dl class="row small mb-0">
+      <dt class="col-5">Telephone</dt><dd class="col-7">{% if phone %}<a href="tel:{{ phone }}">{{ phone }}</a>{% else %}Not provided{% endif %}</dd>
+      <dt class="col-5">Person needing help</dt><dd class="col-7">{{ em.patient_name|default:who }}</dd>
+      <dt class="col-5">Age and gender</dt><dd class="col-7">{{ em.age|default_if_none:"Age not provided" }} · {{ em.gender|default:"gender not provided" }}</dd>
+      <dt class="col-5">Requested service</dt><dd class="col-7">{% if em.request_ambulance %}Ambulance{% endif %}{% if em.request_ambulance and em.request_medical_advice %} and {% endif %}{% if em.request_medical_advice %}medical advice{% endif %}{% if not em.request_ambulance and not em.request_medical_advice %}Not provided{% endif %}</dd>
+      <dt class="col-5">What happened</dt><dd class="col-7">{{ em.description|default:"Not provided" }}</dd>
+      <dt class="col-5">Symptoms</dt><dd class="col-7">{{ em.symptoms|default:"Not provided" }}
+        {% if not em.conscious %}<span class="badge text-bg-danger">Not conscious</span>{% endif %}{% if em.breathing_difficulty %} <span class="badge text-bg-danger">Breathing difficulty</span>{% endif %}{% if em.severe_bleeding %} <span class="badge text-bg-danger">Severe bleeding</span>{% endif %}{% if em.chest_pain %} <span class="badge text-bg-danger">Chest pain</span>{% endif %}{% if em.seizure %} <span class="badge text-bg-danger">Seizure</span>{% endif %}{% if em.head_injury %} <span class="badge text-bg-danger">Head injury</span>{% endif %}{% if em.pregnant %} <span class="badge text-bg-warning">Pregnant</span>{% endif %}</dd>
+      <dt class="col-5">Reported condition</dt><dd class="col-7">{{ em.get_patient_condition_display }} · pain {{ em.pain_level }}/10</dd>
+      <dt class="col-5">Allergies</dt><dd class="col-7">{{ p.allergies|default:"Not provided" }}</dd>
+      <dt class="col-5">Medical conditions</dt><dd class="col-7">{{ p.chronic_conditions|default:"Not provided" }}</dd>
+      <dt class="col-5">Blood group</dt><dd class="col-7">{{ p.blood_group|default:"Not provided" }}</dd>
+      <dt class="col-5">Emergency contact</dt><dd class="col-7 mb-0">{% if p.emergency_contact_name or p.emergency_contact_phone %}{{ p.emergency_contact_name }} {{ p.emergency_contact_phone }}{% else %}Not provided{% endif %}</dd>
+    </dl></div></div></section>
+
+  <section class="col-lg-6" aria-labelledby="t-b" id="sec-b"><div class="card h-100"><h2 class="h6 card-header mb-0" id="t-b">B. Location and vital signs</h2><div class="card-body p-2">
+    <div id="map" class="map"></div>
+    <div id="map-note" class="small text-warning px-1" role="status"></div>
+    <div class="d-flex flex-wrap gap-2 my-2">
+      <button type="button" class="btn btn-sm btn-outline-primary" id="op-zoom"><i class="bi bi-crosshair" aria-hidden="true"></i> Patient</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="op-amb"><i class="bi bi-truck-front" aria-hidden="true"></i> Ambulance</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="op-fit"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Show all</button>
+      <a class="btn btn-sm btn-outline-secondary disabled" id="op-dir" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right" aria-hidden="true"></i> Directions</a>
+    </div>
+    <div class="small px-1" id="op-loc" aria-live="polite">
+      <div><b>Patient:</b> <span id="op-loc-badge"></span> <span id="op-loc-detail"></span></div>
+      <div><b>Ambulance:</b> <span id="op-amb-detail"></span></div>
+      <div><b>Hospital:</b> <span id="op-hosp-detail"></span></div>
+      <div><b>Road route:</b> <span id="op-route-detail"></span></div></div>
+    <h3 class="h6 mt-3 px-1">Vital signs</h3>
+    <ul class="list-group list-group-flush small">
+      {% if not consent %}<li class="list-group-item px-1">Unavailable: the patient has not agreed to share vital signs.</li>{% else %}
+      {% for r in vitals %}<li class="list-group-item px-1">{% include "monitoring/_vitals.html" with r=r %} · {{ r.measured_at|date:"d M H:i" }}
+        {% if r.is_simulated %}<span class="badge badge-sim">SIMULATED</span> not a measurement{% elif r.source == "bluetooth" %}<span class="badge text-bg-success">REAL DEVICE</span> home devices can be inaccurate{% else %}<span class="badge text-bg-secondary">TYPED IN</span> not checked{% endif %}</li>
+      {% empty %}<li class="list-group-item px-1">Unavailable: nothing measured for this request.</li>{% endfor %}{% endif %}
+      {% for m in measurements %}<li class="list-group-item px-1">{{ m.get_kind_display }}{% if m.value is not None %} {{ m.value }} {{ m.unit }}{% endif %} · {{ m.measured_at|date:"d M H:i" }} <span class="badge text-bg-{% if m.status == 'measured' %}success{% else %}secondary{% endif %}">{{ m.get_status_display|upper }}</span></li>{% endfor %}
+    </ul>
+    <a class="small px-1" href="{% url 'vitals_detail' em.reference %}">Open history and charts</a>
+    <details class="small px-1 mt-1"><summary>Live measurements</summary>{% include "dashboard/_measurements.html" with emergency=em %}</details>
+  </div></div></section>
+
+  <section class="col-lg-6" aria-labelledby="t-c" id="sec-c"><h2 class="h6" id="t-c">C. Verification and messages</h2>
+    {% include "dashboard/_verification.html" %}
+    <div class="card mb-3"><div class="card-header">Priority</div><div class="card-body p-3 small"><div id="sit-priority"></div>
+      {% if can_dispatch and em.is_active %}<form method="post" action="{% url 'emergency_action' em.id %}" class="d-flex gap-1 mt-2">{% csrf_token %}<input type="hidden" name="action" value="priority">
+        <label class="visually-hidden" for="prio">Operator priority</label><select id="prio" name="priority" class="form-select form-select-sm w-auto">{% for v,l in priorities %}<option value="{{ v }}" {% if v == em.priority %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        <button class="btn btn-sm btn-outline-warning">Set priority</button></form>{% endif %}</div></div>
+    <div class="card mb-3"><div class="card-header">Messages with the patient</div><div class="card-body p-3">
+      <div id="sit-chat" class="mb-2" style="max-height:300px;overflow-y:auto" aria-live="polite"></div>
+      {% if em.is_active %}<form id="sit-msg" class="d-flex gap-1"><label class="visually-hidden" for="sit-text">Message to the patient</label>
+        <input id="sit-text" class="form-control form-control-sm" maxlength="200" required placeholder="Write to the patient"><button class="btn btn-sm btn-primary">Send</button></form>
+      <div id="sit-msg-state" class="small mt-1" role="status"></div>{% endif %}</div></div>
+  </section>
+
+  <section class="col-lg-6" aria-labelledby="t-d" id="sec-d"><h2 class="h6" id="t-d">D. Ambulance and hospital</h2>
+    {% if can_dispatch and em.is_active %}{% include "dashboard/_dispatch.html" %}{% endif %}
+    <div class="card mb-3"><div class="card-header">Journey</div><div class="card-body p-3">
+      <ol id="sit-progress" class="list-unstyled small mb-2"></ol>
+      <div id="sit-actions" class="d-flex flex-wrap gap-2 mb-2"></div>
+      <label class="form-label small mb-1" for="sit-note">Note for the next step or the history</label>
+      <div class="d-flex gap-1"><input id="sit-note" class="form-control form-control-sm" maxlength="200">{% if can_dispatch %}<button type="button" id="sit-note-btn" class="btn btn-sm btn-outline-secondary text-nowrap">Save note</button>{% endif %}</div>
+      <div id="sit-act-state" class="small mt-1" role="status"></div>
+      <h3 class="h6 mt-3">Simulated journey <span class="badge badge-sim">SIMULATED</span></h3>
+      <div id="journey-panel" aria-live="polite"><span class="small text-muted">Loading...</span></div>
+      {% if auto_dispatch and can_dispatch and em.status in 'pending assigned' %}
+      <form method="post" action="{% url 'emergency_action' em.id %}" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="dispatch"><button class="btn btn-sm btn-outline-danger">Automatic dispatch</button></form>{% endif %}
+    </div></div>
+    <div class="card mb-3"><div class="card-header">Recommended hospitals (advice)</div><ul class="list-group list-group-flush" id="sit-recs"></ul></div>
+  </section>
+
+  <section class="col-lg-6" aria-labelledby="t-e" id="sec-e"><div class="card"><h2 class="h6 card-header mb-0" id="t-e">E. Earlier requests</h2><div class="card-body p-3 small">
+    {% for x in previous %}<details class="mb-1"><summary>{{ x.created_at|date:"d M Y" }} · {{ x.get_emergency_type_display }} · {{ x.get_status_display }}</summary>
+      <div class="ps-3">{{ x.description|default:"No description" }}<br>Hospital: {{ x.assigned_hospital.name|default:"None" }} · Ambulance: {{ x.assigned_ambulance.plate_number|default:"None" }}{% if can_dispatch %}<br><a href="{% url 'emergency_detail' x.pk %}">Open {{ x.reference }}</a>{% endif %}</div></details>
+    {% empty %}No earlier requests.{% endfor %}</div></div></section>
+
+  <section class="col-lg-6" aria-labelledby="t-f" id="sec-f"><div class="card"><h2 class="h6 card-header mb-0" id="t-f">F. Activity</h2><div class="card-body p-3">
+    <ol id="sit-events" class="list-unstyled small mb-2" style="max-height:340px;overflow-y:auto"><li>Loading...</li></ol>
+    <details class="small"><summary>Decision history</summary><ul id="sit-decisions" class="mb-0"></ul></details>
+    {% if can_dispatch %}<details class="small"><summary>Delivery of notifications</summary><ul id="sit-notes" class="mb-0"></ul></details>{% else %}<ul id="sit-notes" class="d-none"></ul>{% endif %}
+    <details class="small"><summary>Ambulance assignments</summary><ul class="mb-0">{% for a in assignments %}<li>{{ a.ambulance.plate_number }} · by {{ a.assigned_by.username|default:"system" }} · {{ a.get_outcome_display }} · {{ a.assigned_at|date:"d M H:i" }}{% if a.released_at %} to {{ a.released_at|date:"H:i" }}{% endif %}</li>{% empty %}<li>None.</li>{% endfor %}</ul></details>
+    <noscript><ol>{% for l in logs %}<li>{{ l.at|date:"d M H:i" }} {{ l.note }}</li>{% endfor %}</ol></noscript>
+  </div></div></section>
+</div>
+{% endwith %}
 {% endblock %}
 {% block scripts %}
-<script>
-const map = App.tiles(L.map('map').setView([-1.9441, 30.0619], 12));  // initial view only - not a location
-const others = [];
-{% if em.assigned_ambulance and not journey %}const ap = [{{ em.assigned_ambulance.latitude }}, {{ em.assigned_ambulance.longitude }}]; others.push(ap);
-const ambM = L.marker(ap, {icon: App.icon('bi-truck-front-fill', '#e8590c')}).addTo(map).bindPopup("{{ em.assigned_ambulance.plate_number|escapejs }}");{% endif %}
-{% if em.assigned_hospital and not journey %}const hp = [{{ em.assigned_hospital.latitude }}, {{ em.assigned_hospital.longitude }}]; others.push(hp);
-L.marker(hp, {icon: App.icon('bi-hospital-fill', '#1d4ed8')}).addTo(map).bindPopup("{{ em.assigned_hospital.name|escapejs }}");{% endif %}
-// Patient marker: from the server's location status, moved in place on every update (no new marker, no map reset)
-let patM = null, accC = null, line = null, patPos = null, first = true;
-function fitAll() { const pts = [patPos, ...others].filter(Boolean); if (pts.length > 1) map.fitBounds(pts, {padding: [30, 30]}); else if (pts.length) map.setView(pts[0], 15); }
-async function refreshLocation() {
-  const r = await fetch("{% url 'track_json' em.reference %}", {credentials: 'same-origin'});
-  if (!r.ok) return;
-  const d = await r.json(), s = d.patient_location, E = App.esc;
-  document.getElementById('op-loc-badge').innerHTML = App.locationBadge(s);
-  if (!s || s.latitude == null) {
-    patPos = null;
-    [patM, accC, line].forEach(x => x && map.removeLayer(x)); patM = accC = line = null;
-    document.getElementById('op-loc-detail').textContent = 'No position on the map: the patient has not shared a location.';
-    document.getElementById('op-dir').classList.add('disabled');
-  } else {
-    patPos = [s.latitude, s.longitude];
-    const icon = App.icon('bi-person-fill', App.locationColor(s));
-    if (!patM) patM = L.marker(patPos, {icon}).addTo(map);
-    patM.setLatLng(patPos).setIcon(icon).bindPopup(`<b>{{ em.patient_name|default:em.patient.get_full_name|default:em.patient.username|escapejs }}</b> · {{ em.reference }}<br>${E(s.label)}<br>`
-      + `${s.latitude.toFixed(5)}, ${s.longitude.toFixed(5)}${s.accuracy_m ? ' ±' + Math.round(s.accuracy_m) + ' m' : ''}<br>Updated ${new Date(s.updated_at).toLocaleTimeString()}`);
-    if (s.accuracy_m) { if (!accC) accC = L.circle(patPos, {radius: s.accuracy_m, weight: 1, fillOpacity: .08}).addTo(map); accC.setLatLng(patPos).setRadius(s.accuracy_m); }
-    {% if em.assigned_ambulance and not journey %}if (line) line.setLatLngs([ap, patPos]); else line = L.polyline([ap, patPos], {color: '#e8590c', dashArray: '6'}).addTo(map);{% endif %}
-    document.getElementById('op-loc-detail').textContent = `${s.latitude.toFixed(5)}, ${s.longitude.toFixed(5)}`
-      + (s.accuracy_m ? ` · accuracy ±${Math.round(s.accuracy_m)} m` : '') + ` · last update ${new Date(s.updated_at).toLocaleString()}`;
-    const dir = document.getElementById('op-dir');
-    dir.classList.remove('disabled');
-    dir.href = `https://www.openstreetmap.org/directions?to=${s.latitude},${s.longitude}#map=16/${s.latitude}/${s.longitude}`;
-  }
-  if (first) { fitAll(); first = false; }
-}
-document.getElementById('op-zoom').onclick = () => patPos && map.setView(patPos, 17);
-document.getElementById('op-fit').onclick = fitAll;
-App.live(refreshLocation, {interval: 10000, slowInterval: 20000});  // WebSocket nudges + polling fallback
-</script>
+<script src="{% static 'js/verification.js' %}"></script>
+<script>Verification.attach("{% url 'verification_feed' em.id %}");</script>
 {% if can_dispatch and em.is_active %}<script src="{% static 'js/dispatch.js' %}"></script>
 <script>Dispatch.attach({base: "/api/emergencies/{{ em.id }}/", who: "{{ em.patient.get_full_name|default:em.patient.username|escapejs }}",
   where: "{% if em.location_source != 'none' %}{{ em.latitude|floatformat:5 }}, {{ em.longitude|floatformat:5 }} ({{ em.get_location_source_display|escapejs }}){% else %}Unknown{% endif %}"});</script>{% endif %}
-<script src="{% static 'js/verification.js' %}"></script>
-<script>Verification.attach("{% url 'verification_feed' em.id %}");</script>
 <script src="{% static 'js/journey-map.js' %}"></script>
-<script>
-// SIMULATED ambulance journey: road routes, moving ambulance, pickup and return (server is the source of truth)
-JourneyMap.attach(map, {url: "/api/journeys/by-emergency/{{ em.reference|escapejs }}/", reference: "{{ em.reference|escapejs }}",
-  panel: document.getElementById('journey-panel'), controls: {{ can_dispatch|yesno:"true,false" }},
-  canStart: {% if em.assigned_ambulance.location_is_simulated and em.status in 'assigned en_route' %}true{% else %}false{% endif %},
-  onChange: (s, prev) => { if (prev && s && ['ARRIVED_AT_PATIENT', 'ARRIVED_AT_HOSPITAL'].includes(s.status)) setTimeout(() => location.reload(), 2500); }});
-</script>
+<script src="{% static 'js/emergency-page.js' %}"></script>
+<script>EmergencyPage.attach({api: "/api/emergencies/{{ em.id }}/", feed: "{% url 'situation_feed' em.id %}", route: "{% url 'route_feed' em.id %}",
+  journey: "/api/journeys/by-emergency/{{ em.reference|escapejs }}/", reference: "{{ em.reference|escapejs }}", controls: {{ can_dispatch|yesno:"true,false" }},
+  canStart: {% if em.assigned_ambulance.location_is_simulated and em.status in 'assigned en_route' %}true{% else %}false{% endif %}});</script>
 {% endblock %}

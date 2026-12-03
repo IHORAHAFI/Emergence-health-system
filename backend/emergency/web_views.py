@@ -183,10 +183,10 @@ def emergency_detail(request, pk):
         "assignments": em.assignments.select_related("ambulance", "assigned_by"),
         "notifications": em.notifications.select_related("recipient", "hospital")[:30],
         "available_ambulances": Ambulance.objects.filter(status="available").count(),
-        "journey": em.journeys.first(), "outcomes": AmbulanceAssessment.Outcome.choices,
+        "measurements": em.quick_measurements.all()[:10], "journey": em.journeys.first(), "outcomes": AmbulanceAssessment.Outcome.choices,
         "assessments": em.assessments.select_related("operator"), "auto_dispatch": dc.auto_dispatch_enabled(),
         "vitals": em.vitals.select_related("device")[:8], "consent": mon.has_consent(em),
-        "previous": EmergencyRequest.objects.filter(patient=em.patient).exclude(pk=em.pk)[:5],
+        "previous": EmergencyRequest.objects.filter(patient=em.patient).exclude(pk=em.pk).select_related("assigned_hospital", "assigned_ambulance")[:10],
     })
 
 
@@ -474,6 +474,20 @@ def verification_feed(request, pk):
     from django.http import JsonResponse
     from . import verification
     return JsonResponse(verification.for_staff(get_object_or_404(_scope(request.user), pk=pk)))
+
+
+@staff_required
+def situation_feed(request, pk):
+    from django.http import JsonResponse
+    from . import situation
+    return JsonResponse(situation.build(get_object_or_404(_scope(request.user), pk=pk), request.user))
+
+
+@staff_required
+def route_feed(request, pk):
+    from django.http import JsonResponse
+    from . import situation
+    return JsonResponse(situation.route(get_object_or_404(_scope(request.user), pk=pk)))
 
 
 @staff_required

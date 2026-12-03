@@ -13,6 +13,15 @@ class AmbulanceSerializer(serializers.ModelSerializer):
                   "base_hospital_name", "driver", "latitude", "longitude", "last_location_update")
 
 
+    def validate_status(self, value):
+        if self.instance and value != self.instance.status:
+            if self.instance.assignments.filter(released_at__isnull=True).exists():
+                raise serializers.ValidationError("This ambulance is on an emergency; its status follows that request.")
+        if value not in ("available", "offline") and (not self.instance or value != self.instance.status):
+            raise serializers.ValidationError("Only available or offline can be set by hand.")
+        return value
+
+
 class AmbulanceLocationSerializer(serializers.Serializer):
     latitude = serializers.FloatField(min_value=-90, max_value=90)
     longitude = serializers.FloatField(min_value=-180, max_value=180)

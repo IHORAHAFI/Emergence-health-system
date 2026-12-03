@@ -454,6 +454,20 @@ def close_for_emergency(em, reason):
         close(j, reason)
 
 
+def real_gps(amb, lat, lng):
+    """A crew device reported its position: from now on this unit is real and the simulator lets go of it."""
+    if not valid_coords(lat, lng):
+        raise JourneyError("Invalid position.")
+    for j in AmbulanceJourney.objects.filter(ambulance=amb, is_open=True):
+        close(j, "Real GPS received from the crew")
+    amb.latitude, amb.longitude, amb.location_is_simulated = lat, lng, False
+    amb.save(update_fields=["latitude", "longitude", "location_is_simulated", "last_location_update"])
+    from patient_monitoring.test_requests import push
+    push("operators", "ambulance", None, plate=amb.plate_number)
+    for em in amb.emergencies.exclude(status__in=["completed", "cancelled"]):
+        push(f"patient_{em.patient_id}", "ambulance", None, reference=em.reference)
+
+
 def set_pickup_location(j, lat, lng, user):
     """Operator confirms where the patient is (e.g. after a phone call) - only while the ambulance has not left."""
     from .models import EmergencyLocation
