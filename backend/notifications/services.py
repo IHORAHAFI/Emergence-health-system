@@ -141,6 +141,12 @@ def notify_responders(title, message, emergency=None):
         notify_user(u, title, message, emergency)
 
 
+def _amb_text(em, amb):
+    if not amb:
+        return "not assigned yet"
+    return f"{amb.plate_number} ETA " + (f"~{em.eta_minutes:.0f} min" if em.eta_minutes is not None else "unknown")
+
+
 def emergency_summary(em):
     """Standard alert body: reference, patient info, location, hospital, ambulance, status."""
     amb = em.assigned_ambulance
@@ -148,10 +154,11 @@ def emergency_summary(em):
         f"Ref {em.reference}", f"{em.get_emergency_type_display()} - priority {em.priority.upper()}",
         f"Patient: {em.patient.get_full_name() or em.patient.username}"
         + (f", age {em.age}" if em.age else "") + f", conscious: {'yes' if em.conscious else 'NO'}",
-        f"Location: {em.latitude:.5f}, {em.longitude:.5f}"
+        ("Location: NOT SHARED - call the patient" if em.location_source == "none"
+         else f"Location: {em.latitude:.5f}, {em.longitude:.5f}")
         + (f" ({em.location_description})" if em.location_description else ""),
         f"Hospital: {em.assigned_hospital.name if em.assigned_hospital else 'not yet chosen'}",
-        f"Ambulance: {amb.plate_number + ' ETA ~%.0f min' % (em.eta_minutes or 0) if amb else 'none available yet'}",
+        f"Ambulance: {_amb_text(em, amb)}",
         f"Status: {em.get_status_display()}",
     ]
     text = ". ".join(parts)

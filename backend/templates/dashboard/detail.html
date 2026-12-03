@@ -19,14 +19,15 @@
       {% if em.symptoms %}<p class="mb-1 small"><b>Reported symptoms:</b> {{ em.symptoms }}</p>{% endif %}
       <p class="mb-1 small"><b>Reported condition:</b> {{ em.get_patient_condition_display }}{% if em.seizure %} · <span class="text-danger">seizure</span>{% endif %}{% if em.head_injury %} · <span class="text-danger">head injury</span>{% endif %}
         · <b>Services:</b> {% if em.request_ambulance %}ambulance{% endif %}{% if em.request_ambulance and em.request_medical_advice %} + {% endif %}{% if em.request_medical_advice %}<span class="text-primary fw-semibold">medical advice requested</span>{% endif %}</p>
-      <p class="mb-1 small"><b>Location:</b> {{ em.latitude|floatformat:5 }}, {{ em.longitude|floatformat:5 }} · {{ em.get_location_source_display }}{% if em.location_accuracy_m %} (±{{ em.location_accuracy_m|floatformat:0 }} m){% endif %}{% if em.location_description %} · {{ em.location_description }}{% endif %}</p>
+      <p class="mb-1 small"><b>Location:</b> {% if em.location_source != "none" %}{{ em.latitude|floatformat:5 }}, {{ em.longitude|floatformat:5 }} ·{% endif %} {{ em.get_location_source_display }}{% if em.location_accuracy_m %} (±{{ em.location_accuracy_m|floatformat:0 }} m){% endif %}{% if em.location_description %} · {{ em.location_description }}{% endif %}</p>
       <p class="mb-1 small"><b>Priority:</b> {{ em.priority }} · {% if em.triage_method == 'ml_model' %}AI model, confidence {{ em.ai_confidence }}{% elif em.triage_method == 'rule_fallback' %}<span class="text-warning">AI unavailable - rule-based fallback</span>{% else %}set by operator{% endif %}{% if em.priority_overridden %} · <i>overridden</i>{% endif %}</p>
       <p class="mb-1"><b>Vital signs:</b> {% with v=em.vitals.first %}{% include "monitoring/_vitals.html" with r=v %}{% if v %} <span class="badge risk-{{ v.risk }}">NEWS2 {{ v.news2_score }}</span>{% endif %}{% endwith %} · <a href="{% url 'vitals_detail' em.reference %}">open monitor</a></p>
       <p class="mb-1"><b>Hospital:</b> {{ em.assigned_hospital.name|default:"-" }}</p>
       <p class="mb-0"><b>Ambulance:</b> {{ em.assigned_ambulance.plate_number|default:"none" }}
-        {% if em.assigned_ambulance %}({{ em.assigned_ambulance.get_ambulance_type_display }}, {{ em.ambulance_distance_km }} km, ETA {{ em.eta_minutes }} min){% endif %}
+        {% if em.assigned_ambulance %}({{ em.assigned_ambulance.get_ambulance_type_display }}, {% if em.eta_minutes is not None %}{{ em.ambulance_distance_km }} km, ETA {{ em.eta_minutes }} min{% else %}ETA unknown{% endif %}){% endif %}
         {% if em.status == 'pending' %}<span class="text-muted small"> · {{ available_ambulances }} available now</span>{% endif %}</p>
     </div>
+    {% include "dashboard/_verification.html" %}
     <div class="card mb-3"><div class="card-header">AI hospital recommendations (decision support)</div>
       <div class="table-responsive"><table class="table table-sm mb-0"><tr><th>Hospital</th><th>Score</th><th>km</th><th>ETA</th><th>Why</th></tr>
       {% for r in em.recommendations %}<tr><td>{{ r.name }}</td><td>{{ r.score }}</td><td>{{ r.distance_km }}</td><td>{{ r.eta_minutes }}m</td><td><small>{{ r.reasons|join:" · " }}</small></td></tr>
@@ -133,6 +134,8 @@ document.getElementById('op-zoom').onclick = () => patPos && map.setView(patPos,
 document.getElementById('op-fit').onclick = fitAll;
 App.live(refreshLocation, {interval: 10000, slowInterval: 20000});  // WebSocket nudges + polling fallback
 </script>
+<script src="{% static 'js/verification.js' %}"></script>
+<script>Verification.attach("{% url 'verification_feed' em.id %}");</script>
 <script src="{% static 'js/journey-map.js' %}"></script>
 <script>
 // SIMULATED ambulance journey: road routes, moving ambulance, pickup and return (server is the source of truth)

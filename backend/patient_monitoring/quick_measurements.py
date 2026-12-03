@@ -109,6 +109,9 @@ def submit(patient, d):
     from . import services
     services._safe(services.audit, patient, em, "quick_measurement_submitted",
                    f"{m.kind} {m.status} {m.value if m.value is not None else ''}")
+    if em is not None:
+        from emergency import verification
+        verification.request_safely(em, "vital_signs", verification.VITALS_GAP)
     return m, True
 
 

@@ -8,7 +8,7 @@ from ai_recommendation.priority import predict_priority
 from ai_recommendation.recommender import recommend_hospitals
 from . import services
 from .models import EmergencyRequest
-from .serializers import (DispatchSerializer, EmergencyCreateSerializer, EmergencySerializer,
+from .serializers import (ConfirmSerializer, DispatchSerializer, EmergencyCreateSerializer, EmergencySerializer,
                           PriorityOverrideSerializer, StatusUpdateSerializer)
 
 STAFF = ("admin", "operator")
@@ -18,13 +18,16 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
                        mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
+    def _out(self, em):
+        return EmergencySerializer(em, context=self.get_serializer_context()).data
+
     def get_serializer_class(self):
         return EmergencyCreateSerializer if self.action == "create" else EmergencySerializer
 
     def get_queryset(self):
         u = self.request.user
         qs = EmergencyRequest.objects.select_related(
-            "patient", "assigned_hospital", "assigned_ambulance").prefetch_related("logs")
+            "patient", "assigned_hospital", "assigned_ambulance", "verification").prefetch_related("logs")
         if u.role in STAFF or u.is_superuser:
             pass
         elif u.role == "hospital":
@@ -45,11 +48,13 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         ser = EmergencyCreateSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         try:
-            em = services.create_emergency(request.user, dict(ser.validated_data))
+            data = dict(ser.validated_data)
+            # without a location no ambulance can be sent automatically: an operator calls the patient first
+            em = services.create_emergency(request.user, data, auto_dispatch=data.get("location_source") != "none")
         except services.DuplicateEmergency as dup:
-            return Response({"detail": str(dup), "existing": EmergencySerializer(dup.existing).data},
+            return Response({"detail": str(dup), "existing": self._out(dup.existing)},
                             status=status.HTTP_409_CONFLICT)
-        return Response(EmergencySerializer(em).data, status=status.HTTP_201_CREATED)
+        return Response(self._out(em), status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
     def status(self, request, pk=None):
@@ -66,7 +71,7 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
             services.update_status(em, new, u, ser.validated_data["note"])
         except ValueError as e:
             raise ValidationError(str(e))
-        return Response(EmergencySerializer(em).data)
+        return Response(self._out(em))
 
     @action(detail=True, methods=["post"])
     def location(self, request, pk=None):
@@ -92,12 +97,12 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
             em = services.accept_emergency(self.get_object(), request.user)
         except ValueError as e:
             raise ValidationError(str(e))
-        return Response(EmergencySerializer(em).data)
+        return Response(self._out(em))
 
     @action(detail=True, methods=["post"])
     def message(self, request, pk=None):
         """Short message between the patient and the team handling THIS emergency (stored as notifications)."""
-        from notifications.services import notify_hospital, notify_responders, notify_user
+        from notifications.services import notify_user
         em = self.get_object()  # scoped: patients only their own, staff only what they may see
         text = str(request.data.get("text", "")).strip()[:1000]
         if not text:
@@ -105,13 +110,48 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         u = request.user
         name = u.get_full_name() or u.username
         if u.role == "patient":
-            notify_responders(f"Message from patient - {em.reference}", f"{name}: {text}", em)
-            if em.assigned_hospital:
-                notify_hospital(em.assigned_hospital, f"Message from patient - {em.reference}", f"{name}: {text}", em)
+            services.patient_message(em, u, text)
         else:
             notify_user(em.patient, f"Message from the {u.get_role_display().lower()} - {em.reference}",
                         f"{name}: {text}", em)
-        services.log_status(em, f"Message from {u.get_role_display()}: {text[:150]}", u)
+            services.log_status(em, f"Message from {u.get_role_display()}: {text[:150]}", u)
+        return Response({"status": "sent"})
+
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        """The patient's own answer: confirmed / cancelled / unable. Optional - silence changes nothing."""
+        from . import verification
+        ser = ConfirmSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        em = self.get_object()
+        try:
+            verification.confirm(em, request.user, ser.validated_data["answer"])
+        except PermissionError as e:
+            raise PermissionDenied(str(e))
+        except ValueError as e:
+            raise ValidationError(str(e))
+        return Response(self._out(self.get_object()))
+
+    @action(detail=True, methods=["post"])
+    def verify(self, request, pk=None):
+        """Operator asks for the verification to run again (e.g. after it failed)."""
+        if request.user.role not in STAFF and not request.user.is_superuser:
+            raise PermissionDenied()
+        from . import verification
+        em = self.get_object()
+        verification.request(em, "operator")
+        services.log_status(em, "Verification restarted", request.user)
+        return Response(self._out(em))
+
+    @action(detail=True, methods=["post"])
+    def ask(self, request, pk=None):
+        """Operator asks the patient for more information."""
+        if request.user.role not in STAFF and not request.user.is_superuser:
+            raise PermissionDenied()
+        try:
+            services.request_info(self.get_object(), request.user, str(request.data.get("question", "")))
+        except ValueError as e:
+            raise ValidationError(str(e))
         return Response({"status": "sent"})
 
     @action(detail=True, methods=["post"])
@@ -123,10 +163,12 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         ser.is_valid(raise_exception=True)
         em.priority = ser.validated_data["priority"]
         em.priority_overridden = True
-        em.recommendations = recommend_hospitals(em.latitude, em.longitude, em.emergency_type, em.priority)
+        em.triage_method = "operator"
+        if em.location_source != "none":
+            em.recommendations = recommend_hospitals(em.latitude, em.longitude, em.emergency_type, em.priority)
         em.save()
         services.log_status(em, f"Priority overridden to {em.priority}", request.user)
-        return Response(EmergencySerializer(em).data)
+        return Response(self._out(em))
 
     @action(detail=True, methods=["post"], url_path="dispatch")
     def redispatch(self, request, pk=None):
@@ -136,8 +178,10 @@ class EmergencyViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
         em = self.get_object()
         ser = DispatchSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        if em.status not in ("pending", "assigned"):
+            raise ValidationError("Only pending or assigned emergencies can be (re)dispatched.")
         services.dispatch(em, ser.validated_data.get("hospital_id"), request.user)
-        return Response(EmergencySerializer(em).data)
+        return Response(self._out(em))
 
 
 @api_view(["POST"])

@@ -19,11 +19,12 @@ class EmergencyRequestForm(forms.Form):
     emergency_type = forms.ChoiceField(choices=EmergencyRequest.Type.choices, label="Emergency category")
     description = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False, max_length=1000,
                                   label="Symptoms / what happened")
-    contact_phone = forms.CharField(max_length=20, label="Phone number responders can call")
-    latitude = forms.FloatField(min_value=-90, max_value=90, widget=forms.HiddenInput)
-    longitude = forms.FloatField(min_value=-180, max_value=180, widget=forms.HiddenInput)
+    contact_phone = forms.CharField(max_length=20, required=False, label="Phone number responders can call")
+    latitude = forms.FloatField(min_value=-90, max_value=90, required=False, widget=forms.HiddenInput)
+    longitude = forms.FloatField(min_value=-180, max_value=180, required=False, widget=forms.HiddenInput)
     location_accuracy_m = forms.FloatField(required=False, widget=forms.HiddenInput)
-    location_source = forms.ChoiceField(choices=[("gps", "gps"), ("manual", "manual")], widget=forms.HiddenInput)
+    location_source = forms.ChoiceField(choices=[("gps", "gps"), ("manual", "manual"), ("none", "none")],
+                                        required=False, widget=forms.HiddenInput)
     location_consent = forms.BooleanField(required=False, widget=forms.HiddenInput)
     location_description = forms.CharField(max_length=255, required=False,
                                            label="Address or landmark (helps the crew find you)")
@@ -32,17 +33,19 @@ class EmergencyRequestForm(forms.Form):
     severe_bleeding = forms.BooleanField(required=False, label="Severe bleeding")
     chest_pain = forms.BooleanField(required=False, label="Chest pain")
     pregnant = forms.BooleanField(required=False, label="Pregnant")
-    pain_level = forms.IntegerField(min_value=0, max_value=10, initial=0, label="Pain level (0-10)")
+    pain_level = forms.IntegerField(min_value=0, max_value=10, initial=0, required=False, label="Pain level (0-10)")
     age = forms.IntegerField(min_value=0, max_value=120, required=False, label="Patient age (if not you)")
     # Double submissions are blocked server-side by services.find_duplicate()
     # and client-side by disabling the submit button.
 
     def clean(self):
         c = super().clean()
-        if c.get("latitude") is None or c.get("longitude") is None:
-            raise forms.ValidationError("Please share your GPS location or pick your location on the map.")
-        if c.get("location_source") == "gps" and not c.get("location_consent"):
-            raise forms.ValidationError("GPS location can only be used with your permission.")
+        # a location is never required; GPS without permission is thrown away, the request is kept
+        if (c.get("latitude") is None or c.get("longitude") is None or c.get("location_source") not in ("gps", "manual")
+                or (c.get("location_source") == "gps" and not c.get("location_consent"))):
+            from .location import placeholder
+            c.update(placeholder())
+        c["pain_level"] = c.get("pain_level") or 0
         if not c.get("request_ambulance") and not c.get("request_medical_advice"):
             c["request_ambulance"] = True  # an emergency request with no service ticked still gets an ambulance
         c["patient_condition"] = c.get("patient_condition") or "unknown"

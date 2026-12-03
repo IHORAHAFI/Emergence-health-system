@@ -145,6 +145,9 @@ def record_reading(em, user, data, source, device_info=None, simulator=False):
         log.exception("Threshold check failed (measurement is saved)")
     _safe(broadcast, r)
     _safe(alert_staff, r)
+    if not r.is_simulated:  # simulated values are never evidence
+        from emergency import verification
+        verification.request_safely(em, "vital_signs", verification.VITALS_GAP)
     return r
 
 

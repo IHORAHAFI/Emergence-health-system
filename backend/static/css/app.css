@@ -253,3 +253,4 @@ main p a:not(.btn), main li a:not(.btn):not(.nav-link):not(.list-group-item), .a
 .measure-toast.bad { border-left-color: #d92d20; }
 .measure-toast .bi { font-size: 1.4rem; color: #d92d20; }
 @media (prefers-reduced-motion: reduce) { .measure-new { animation: none; } }
+.prio-undetermined { background: #667085; color: #fff; }

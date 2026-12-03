@@ -10,6 +10,19 @@
     <button class="btn btn-outline-secondary btn-sm">Cancel request</button></form>
   {% endif %}
 </div>
+{% if user.role == 'patient' and em.is_active %}
+<section class="card p-3 mb-3" aria-labelledby="conf-title">
+  <h2 class="h5 mb-1" id="conf-title">Your request is saved and the team is alerted.</h2>
+  <p class="small mb-2" id="conf-state" role="status">{% if verification.confirmation == 'confirmed' %}You confirmed that you need help.{% elif verification.confirmation == 'unable' %}The team knows that the patient cannot answer.{% else %}If you can, tell us you need help. Help does not wait for your answer.{% endif %}</p>
+  {% if verification.confirmation != 'confirmed' %}
+  <form method="post" action="{% url 'confirm_emergency' em.reference %}" class="d-flex flex-wrap gap-2 mb-2">{% csrf_token %}
+    <button name="answer" value="confirmed" class="btn btn-danger btn-lg">I need help</button>
+    <button name="answer" value="unable" class="btn btn-outline-secondary btn-lg">The patient cannot answer</button></form>{% endif %}
+  <form method="post" action="{% url 'confirm_emergency' em.reference %}" class="d-flex gap-2">{% csrf_token %}
+    <label class="visually-hidden" for="msg">Message to the team</label>
+    <input id="msg" name="text" class="form-control" maxlength="1000" required placeholder="{{ verification.questions.0|default:'Message to the team' }}">
+    <button class="btn btn-primary">Send</button></form>
+</section>{% endif %}
 <div class="row g-3">
   <div class="col-lg-7"><div class="card p-2"><div id="map" class="map"></div>
     <div class="small text-muted px-2 pt-1" id="sim-note"></div></div></div>

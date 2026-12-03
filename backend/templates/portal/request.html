@@ -9,7 +9,7 @@
 </div>
 
 <form method="post" data-once id="em-form" novalidate aria-describedby="form-help">{% csrf_token %}
-  <p id="form-help" class="mb-3">{% translate "Only two things are needed: where you are and a phone number. Your request is sent straight away - it never waits for the AI." %}</p>
+  <p id="form-help" class="mb-3">{% translate "You can send now. Your location and phone number help us reach you faster." %}</p>
   {% if form.errors %}
   <div class="alert alert-danger" role="alert" tabindex="-1" id="error-summary">
     <p class="fw-bold mb-1"><i class="bi bi-x-octagon-fill" aria-hidden="true"></i> {% translate "We could not send your request yet. Please fix this:" %}</p>
@@ -21,7 +21,7 @@
   <div class="row g-3">
     <div class="col-lg-7">
       <section class="card p-3 p-md-4 mb-3" aria-labelledby="step1">
-        <h2 class="h5 mb-2" id="step1"><span class="form-step" aria-hidden="true">1</span>{% translate "Where are you?" %} <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">({% translate "required" %})</span></h2>
+        <h2 class="h5 mb-2" id="step1"><span class="form-step" aria-hidden="true">1</span>{% translate "Where are you?" %}</h2>
         <p class="small text-muted mb-2">{% translate "We use your location only to send the nearest ambulance. Only the team helping you can see it." %}</p>
         <div class="d-flex flex-wrap gap-2 mb-2">
           <button type="button" class="btn btn-danger btn-lg" id="btn-gps"><i class="bi bi-crosshair" aria-hidden="true"></i> {% translate "Use my location" %}</button>
@@ -39,8 +39,8 @@
     <div class="col-lg-5">
       <section class="card p-3 p-md-4 mb-3" aria-labelledby="step2">
         <h2 class="h5 mb-3" id="step2"><span class="form-step" aria-hidden="true">2</span>{% translate "How can we reach you?" %}</h2>
-        <label class="form-label" for="id_contact_phone">{% translate "Phone number" %} <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">({% translate "required" %})</span></label>
-        <input type="tel" class="form-control form-control-lg" id="id_contact_phone" name="contact_phone" maxlength="20" required autocomplete="tel" inputmode="tel" value="{{ form.contact_phone.value|default:'' }}" aria-describedby="phone-help"{% if form.contact_phone.errors %} aria-invalid="true"{% endif %}>
+        <label class="form-label" for="id_contact_phone">{% translate "Phone number" %}</label>
+        <input type="tel" class="form-control form-control-lg" id="id_contact_phone" name="contact_phone" maxlength="20" autocomplete="tel" inputmode="tel" value="{{ form.contact_phone.value|default:'' }}" aria-describedby="phone-help"{% if form.contact_phone.errors %} aria-invalid="true"{% endif %}>
         <div class="form-text" id="phone-help">{% translate "Filled in from your profile. Change it if you are using another phone." %}</div>
         <label class="form-label mt-3" for="id_emergency_type">{% translate "What kind of emergency?" %}</label>
         {{ form.emergency_type }}
@@ -81,7 +81,7 @@
       </details>
 
       <button class="btn btn-danger btn-lg w-100 py-3 fw-bold fs-4" id="btn-submit" aria-describedby="submit-help"><i class="bi bi-send-fill" aria-hidden="true"></i> {% translate "Send for help" %}</button>
-      <p class="form-text text-center" id="submit-help">{% translate "Set your location first (step 1). Medical staff make all decisions; the AI only helps sort requests." %}</p>
+      <p class="form-text text-center" id="submit-help">{% translate "No location? You can still send - we will call you. Medical staff make all decisions." %}</p>
     </div>
   </div>
 </form>
@@ -129,8 +129,8 @@ if (f.lat.value && f.lng.value) setPoint(parseFloat(f.lat.value), parseFloat(f.l
 $('em-form').addEventListener('submit', e => {
   const errs = [];
   const phone = $('id_contact_phone').value.trim();
-  if (!f.lat.value) errs.push(['btn-gps', '{% translate "Tell us where you are: press “Use my location” or tap the map (step 1)." %}']);
-  if (!/^\+?[0-9 ()-]{7,20}$/.test(phone)) errs.push(['id_contact_phone', '{% translate "Enter a phone number we can call, for example +250 781 234 567." %}']);
+  if (!f.lat.value) f.src.value = 'none';  // allowed: the team will call
+  if (phone && !/^\+?[0-9 ()-]{7,20}$/.test(phone)) errs.push(['id_contact_phone', '{% translate "Enter a phone number we can call, for example +250 781 234 567." %}']);
   const age = $('id_age').value;
   if (age && (age < 0 || age > 120)) errs.push(['id_age', '{% translate "Age must be between 0 and 120." %}']);
   $('id_contact_phone').toggleAttribute('aria-invalid', errs.some(x => x[0] === 'id_contact_phone'));

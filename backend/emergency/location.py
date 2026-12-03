@@ -30,6 +30,14 @@ MAX_CLOCK_SKEW = timedelta(minutes=5)
 MAX_AGE = timedelta(minutes=10)  # a position measured longer ago than this is not "live" and is refused
 
 
+def placeholder():
+    """Coordinates for the required columns when no location was shared (always with location_source="none", which
+    every map and message shows as LOCATION UNAVAILABLE)."""
+    lat, lng = getattr(settings, "DEFAULT_MAP_CENTER", (-1.9441, 30.0619))
+    return {"latitude": lat, "longitude": lng, "location_source": "none", "location_consent": False,
+            "location_accuracy_m": None}
+
+
 class LocationError(Exception):
     pass
 
@@ -109,6 +117,9 @@ def update(em, user, latitude, longitude, accuracy=None, recorded_at=None, sourc
         from .services import log_status
         log_status(em, "Patient is sharing live GPS location" if source == "gps" else "Patient set the location manually",
                    user)
+    if started or (stored and moved and last is not None):
+        from . import verification
+        verification.request_safely(em, "location", timedelta(0) if started else timedelta(seconds=30))
     _nudge(em)
     return status(em), stored
 

@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import 'ble_connect_screen.dart';
 import '../widgets/emergency_map.dart';
 import '../widgets/priority_badge.dart';
+import '../widgets/verification_card.dart';
 
 /// Patient-side live status tracking (polls the backend every 5 seconds).
 class TrackingScreen extends StatefulWidget {
@@ -153,6 +154,16 @@ class _TrackingScreenState extends State<TrackingScreen> {
     if (mounted) setState(() => _bleStatus = null);
   }
 
+  Future<void> _answer(String answer) async {
+    try {
+      final e = await ApiService.instance.confirmEmergency(widget.emergencyId, answer);
+      if (mounted) setState(() => _em = e);
+      _load();
+    } catch (err) {
+      if (mounted) toast(context, err, error: true);
+    }
+  }
+
   Future<void> _cancel() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -165,8 +176,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
       ),
     );
     if (ok == true) {
-      await ApiService.instance.setStatus(widget.emergencyId, 'cancelled');
-      _load();
+      await _answer('cancelled');
     }
   }
 
@@ -186,7 +196,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   hospital: e.hospital != null ? LatLng(e.hospital!.latitude, e.hospital!.longitude) : null,
                 ),
               ),
-              Padding(
+              // scrolls, so the buttons stay reachable on small phones
+              Flexible(child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
@@ -195,6 +206,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   ]),
                   const SizedBox(height: 8),
                   _steps(e.operatorLabel),
+                  if (e.isActive) ConfirmCard(verification: e.verification, onAnswer: _answer),
                   if (e.isActive)
                     Semantics(
                       liveRegion: true,
@@ -250,7 +262,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   if (e.isActive && ['pending', 'assigned', 'en_route'].contains(e.status))
                     OutlinedButton(onPressed: _cancel, child: const Text('Cancel request')),
                 ]),
-              ),
+              )),
             ]),
     );
   }

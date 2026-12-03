@@ -1,5 +1,6 @@
 """Django settings for the AI-Powered Smart Medical Emergency System."""
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -128,13 +129,22 @@ SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE = not DEBUG
 X_FRAME_OPTIONS = "DENY"
 
+TESTING = "test" in sys.argv
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # login and password reset only - emergency requests are never throttled
+    "DEFAULT_THROTTLE_RATES": {"auth": None if TESTING else os.getenv("AUTH_RATE", "30/min")},
+    "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "1")),  # Render adds one proxy in front of the app
 }
+
+# Automatic verification of emergencies (emergency/verification.py): thread (normal) | inline (tests) | off
+VERIFICATION_MODE = "inline" if TESTING else os.getenv("VERIFICATION_MODE", "thread")
+EMERGENCY_AI_SUMMARY = os.getenv("EMERGENCY_AI_SUMMARY", "1") == "1"  # Claude summary, only with ANTHROPIC_API_KEY
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=12),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),

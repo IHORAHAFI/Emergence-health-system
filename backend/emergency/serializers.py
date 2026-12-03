@@ -12,8 +12,9 @@ class StatusLogSerializer(serializers.ModelSerializer):
 
 
 class EmergencyCreateSerializer(serializers.ModelSerializer):
-    latitude = serializers.FloatField(min_value=-90, max_value=90)
-    longitude = serializers.FloatField(min_value=-180, max_value=180)
+    # optional: a request without a location is accepted, never refused
+    latitude = serializers.FloatField(min_value=-90, max_value=90, required=False, allow_null=True)
+    longitude = serializers.FloatField(min_value=-180, max_value=180, required=False, allow_null=True)
     pain_level = serializers.IntegerField(min_value=0, max_value=10, default=0)
 
     class Meta:
@@ -21,13 +22,15 @@ class EmergencyCreateSerializer(serializers.ModelSerializer):
         fields = ("emergency_type", "description", "latitude", "longitude", "location_accuracy_m",
                   "location_source", "location_consent", "location_description", "contact_phone",
                   "conscious", "breathing_difficulty", "severe_bleeding", "chest_pain",
-                  "pain_level", "pregnant", "age")
+                  "pain_level", "pregnant", "age", "symptoms", "patient_condition", "seizure", "head_injury")
         extra_kwargs = {"location_consent": {"default": True}}
 
     def validate(self, attrs):
+        from .location import placeholder
+        if attrs.get("latitude") is None or attrs.get("longitude") is None or attrs.get("location_source") == "none":
+            return {**attrs, **placeholder()}
         if attrs.get("location_source", "gps") == "gps" and not attrs.get("location_consent", True):
-            raise serializers.ValidationError(
-                "GPS location requires the patient's consent. Choose the location manually instead.")
+            return {**attrs, **placeholder()}  # no consent: the coordinates are thrown away, the request is kept
         return attrs
 
 
@@ -41,11 +44,19 @@ class EmergencySerializer(serializers.ModelSerializer):
     logs = StatusLogSerializer(many=True, read_only=True)
     operator_label = serializers.CharField(read_only=True)  # PENDING / ACCEPTED / IN PROGRESS / COMPLETED
     location_status = serializers.SerializerMethodField()  # live / last_known / manual / simulated / unavailable
+    verification = serializers.SerializerMethodField()
     accepted_by_name = serializers.SerializerMethodField()
 
     class Meta:
         model = EmergencyRequest
         fields = "__all__"
+
+    def get_verification(self, em):
+        """Full evidence for staff; patients get only their own status and questions."""
+        from . import verification
+        u = self.context["request"].user if "request" in self.context else None
+        staff = u is not None and (u.is_superuser or u.role in ("admin", "operator", "hospital", "paramedic"))
+        return verification.for_staff(em) if staff else verification.for_patient(em)
 
     def get_location_status(self, em):
         from .location import status
@@ -69,6 +80,10 @@ class StatusUpdateSerializer(serializers.Serializer):
 
 class PriorityOverrideSerializer(serializers.Serializer):
     priority = serializers.ChoiceField(choices=EmergencyRequest.PRIORITY_CHOICES)
+
+
+class ConfirmSerializer(serializers.Serializer):
+    answer = serializers.ChoiceField(choices=["confirmed", "cancelled", "unable"])
 
 
 class DispatchSerializer(serializers.Serializer):

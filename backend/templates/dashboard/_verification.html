@@ -1,0 +1,15 @@
+<section class="card mb-3" aria-labelledby="ver-title">
+  <div class="card-header d-flex flex-wrap align-items-center gap-2"><h2 class="h6 mb-0" id="ver-title"><i class="bi bi-shield-check" aria-hidden="true"></i> Automatic verification</h2>
+    <span id="ver-status"></span></div>
+  <div class="card-body p-3" id="ver-body" aria-live="polite"><span class="small text-muted">Loading...</span></div>
+  {% if can_dispatch and em.is_active %}
+  <div class="card-footer d-flex flex-wrap gap-2">
+    <form method="post" action="{% url 'emergency_action' em.id %}" class="d-flex flex-grow-1 gap-1">{% csrf_token %}
+      <input type="hidden" name="action" value="ask">
+      <label class="visually-hidden" for="ver-q">Question for the patient</label>
+      <input id="ver-q" name="question" class="form-control form-control-sm" maxlength="200" required placeholder="Ask the patient a question">
+      <button class="btn btn-sm btn-primary">Ask</button></form>
+    <form method="post" action="{% url 'emergency_action' em.id %}">{% csrf_token %}<input type="hidden" name="action" value="verify">
+      <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Check again</button></form>
+  </div>{% endif %}
+</section>

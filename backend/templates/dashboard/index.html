@@ -70,6 +70,18 @@
   {% endif %}
 </div>
 
+<div class="d-flex flex-wrap gap-2 mb-3 small" id="dash-flow" data-refresh>
+  <a class="status-pill secondary" href="{% url 'emergencies' %}">{{ stats.total }} total</a>
+  <span class="status-pill danger">{{ stats.unaccepted }} new</span>
+  <span class="status-pill secondary">{{ stats.verifying }} being verified</span>
+  <span class="status-pill warning">{{ stats.review }} need review</span>
+  <span class="status-pill danger">{{ stats.high }} critical or high</span>
+  <span class="status-pill secondary">{{ stats.accepted }} accepted</span>
+  <span class="status-pill secondary">{{ stats.assigned }} with ambulance</span>
+  <span class="status-pill secondary">{{ stats.dispatched }} on the move</span>
+  <a class="status-pill secondary" href="{% url 'emergencies' %}?status=completed">{{ stats.completed }} resolved</a>
+</div>
+
 {# ---------------- charts ---------------- #}
 <div class="row g-3 mb-3">
   <div class="col-lg-8"><section class="card h-100" aria-labelledby="trend-title">
@@ -88,7 +100,7 @@
       <thead><tr><th scope="col">Emergency</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Waiting</th></tr></thead><tbody>
       {% for e in attention %}<tr>
         <td><span class="sev-bar" style="background:{% if e.priority == 'critical' %}#ef4444{% elif e.priority == 'high' %}#f97316{% else %}#eab308{% endif %}" aria-hidden="true"></span><a class="fw-semibold" href="{% url 'emergency_detail' e.id %}">{{ e.reference }}</a>{% if e.is_simulated %} <span class="badge badge-sim">sim</span>{% endif %}<span class="d-block small text-muted ms-3">{{ e.get_emergency_type_display }}</span></td>
-        <td><span class="badge prio-{{ e.priority }}">{{ e.get_priority_display }}</span></td>
+        <td><span class="badge prio-{{ e.priority }}">{{ e.get_priority_display }}</span>{% if e.verification %}<span class="d-block small text-muted">{{ e.verification.get_status_display }}</span>{% endif %}</td>
         <td><span class="status-pill {% if e.status == 'pending' %}danger{% else %}warning{% endif %}">{{ e.get_status_display }}</span></td>
         <td class="small text-muted text-nowrap">{{ e.created_at|timesince }}</td></tr>
       {% empty %}<tr><td colspan="4"><div class="empty"><i class="bi bi-check2-circle" aria-hidden="true"></i>Nothing urgent</div></td></tr>{% endfor %}

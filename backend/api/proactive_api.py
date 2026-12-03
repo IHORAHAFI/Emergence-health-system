@@ -303,19 +303,24 @@ def caregiver_emergency(request, pid):
     c = request.user
     try:
         lat, lng = float(request.data["latitude"]), float(request.data["longitude"])
-    except (KeyError, TypeError, ValueError):
-        return _err("The location where help is needed is required (latitude / longitude).")
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            raise ValueError
+        where = {"latitude": lat, "longitude": lng, "location_source": "gps", "location_consent": True,
+                 "location_description": f"Location of caregiver {c.get_full_name() or c.username}"}
+    except (KeyError, TypeError, ValueError):  # no location: the request is still sent
+        from emergency.location import placeholder
+        where = {**placeholder(), "location_description": "LOCATION NOT SHARED - call the caregiver"}
     data = {"emergency_type": request.data.get("emergency_type", "other"),
             "description": f"[Reported by caregiver {c.get_full_name() or c.username}] "
                            f"{str(request.data.get('description', ''))[:900]}",
-            "latitude": lat, "longitude": lng, "location_source": "gps", "location_consent": True,
-            "location_description": f"Location of caregiver {c.get_full_name() or c.username}",
+            **where,
             "contact_phone": c.phone or link.patient.phone, "is_simulated": False,
             "breathing_difficulty": bool(request.data.get("breathing_difficulty")),
             "chest_pain": bool(request.data.get("chest_pain")),
             "conscious": request.data.get("conscious", True) not in (False, "false")}
     try:
-        em = em_services.create_emergency(link.patient, data)
+        em = em_services.create_emergency(link.patient, data,
+                                          auto_dispatch=where["location_source"] != "none")
     except em_services.DuplicateEmergency as dup:
         return Response({"detail": str(dup), "id": dup.existing.pk, "reference": dup.existing.reference},
                         status=status.HTTP_409_CONFLICT)

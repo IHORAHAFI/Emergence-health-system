@@ -26,6 +26,8 @@ class Emergency {
   bool get accepted => raw['accepted_at'] != null;
   String? get acceptedBy => raw['accepted_by_name'];
   Map<String, dynamic> get escalation => Map<String, dynamic>.from(raw['escalation'] ?? const {});
+  /// Automatic verification. Patients get status / confirmation / questions only; staff get the full result.
+  Map<String, dynamic> get verification => Map<String, dynamic>.from(raw['verification'] ?? const {});
   bool get escalated => raw['escalated_at'] != null;
   /// live / last_known / manual / simulated / unavailable (computed by the server)
   Map<String, dynamic> get location => Map<String, dynamic>.from(raw['location_status'] ?? const {});

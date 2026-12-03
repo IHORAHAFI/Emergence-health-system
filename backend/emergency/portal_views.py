@@ -13,7 +13,7 @@ from ai_recommendation.recommender import recommend_hospitals
 from ambulances.models import Ambulance
 from hospitals.models import Hospital
 from notifications.models import Notification
-from . import location, services
+from . import location, services, verification
 from .forms import EmergencyRequestForm
 from .models import EmergencyRequest
 
@@ -116,7 +116,8 @@ def request_emergency(request):
         "age": profile.age if profile else None})
     if request.method == "POST" and form.is_valid():
         try:
-            em = services.create_emergency(request.user, form.to_emergency_data())
+            em = services.create_emergency(request.user, form.to_emergency_data(),
+                                           auto_dispatch=form.cleaned_data["location_source"] != "none")
         except services.DuplicateEmergency as dup:
             messages.warning(request, f"{dup} Your earlier request is still being handled.")
             return redirect("track", ref=dup.existing.reference)
@@ -147,7 +148,8 @@ def track(request, ref):
         "assigned_hospital", "assigned_ambulance", "patient"), reference=ref)
     if not _can_view(request.user, em):
         return HttpResponseForbidden("You cannot view this emergency.")
-    return render(request, "portal/track.html", {"em": em, "hotline": settings.EMERGENCY_HOTLINE})
+    return render(request, "portal/track.html", {
+        "em": em, "hotline": settings.EMERGENCY_HOTLINE, "verification": verification.for_patient(em)})
 
 
 @login_required
@@ -177,11 +179,31 @@ def track_json(request, ref):
 def cancel_emergency(request, ref):
     em = get_object_or_404(EmergencyRequest, reference=ref, patient=request.user)
     try:
-        services.update_status(em, "cancelled", request.user, "Cancelled by patient")
+        verification.confirm(em, request.user, "cancelled")
         messages.success(request, "Your request was cancelled.")
     except ValueError as e:
         messages.error(request, str(e))
     return redirect("patient_home")
+
+
+@role_required("patient")
+@require_POST
+def confirm_emergency(request, ref):
+    """Patient's answer (confirmed / unable) or a message to the team, from the tracking page."""
+    em = get_object_or_404(EmergencyRequest, reference=ref, patient=request.user)
+    text = request.POST.get("text", "").strip()[:1000]
+    try:
+        if text:
+            if not em.is_active:
+                raise ValueError("This request is already closed.")
+            services.patient_message(em, request.user, text)
+            messages.success(request, "Message sent to the team.")
+        else:
+            verification.confirm(em, request.user, request.POST.get("answer", ""))
+            messages.success(request, "Thank you. The team has your answer.")
+    except ValueError as e:
+        messages.error(request, str(e))
+    return redirect("track", ref=ref)
 
 
 @login_required

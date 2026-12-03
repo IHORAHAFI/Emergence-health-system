@@ -37,12 +37,34 @@ pending → assigned → en_route → on_scene → transporting → arrived → 
 ### Sequence
 ```
 Patient app ─POST /emergencies─▶ Django
-   Django: predict_priority() → recommend_hospitals() → select_ambulance()
+   Django: save request + verification job (one transaction)
+           → operators alerted at once      → verification starts in the background (independent)
+           → predict_priority() → recommend_hospitals() → select_ambulance() (only with a shared location)
    Django ─push/SMS─▶ Patient · Paramedic · Hospital
 Paramedic app ─POST location (GPS stream)─▶ Django
 Paramedic app ─POST status─▶ Django ─push─▶ Patient / Hospital
 Patient app ─GET /emergencies/{id} every 5 s─▶ Django (tracking)
 ```
+
+### Automatic verification (`emergency/verification.py`)
+- Starts by itself after the save commits. Operators are alerted first and never wait for it.
+- Jobs are rows in `EmergencyVerification` (one per request). Every finished run is kept in `VerificationRun`.
+  The scheduler retries failed jobs (3 tries) and picks up jobs lost in a restart.
+- Status: received, verifying, pending (will retry), completed, needs_review, failed. This is separate from the
+  response status, and verification never writes to `EmergencyRequest`.
+- Evidence states: verified, unverified, missing, inconsistent. Unusual patterns are shown to staff only.
+  Simulated vital signs are never evidence. Silence and missing GPS are "missing", not suspicious.
+- Assessed priority: critical, high, medium, low, undetermined, always with reasons. The rules are **not clinically
+  reviewed**. Real-world accuracy is **not yet measured**.
+- A new check runs after: patient answer, message, new location, real vital signs, or an operator's request.
+- Claude summary (optional): sends only the caller's words, category, age and ticked symptoms. Callers may type
+  names in their own words. It cannot change status or priority.
+- API: `POST /api/emergencies/<id>/confirm/` (patient), `/verify/` and `/ask/` (operators). `verification` is part of
+  the emergency record; patients see only status, own answer and questions.
+- Environment: `VERIFICATION_MODE` (thread), `EMERGENCY_AI_SUMMARY` (1), `AUTH_RATE` (30/min), `NUM_PROXIES` (1).
+- Database: migration `emergency.0008_verification` adds two tables and changes no existing table.
+- Dispatch policy is unchanged: an ambulance is assigned automatically when a location is shared; without a location
+  an operator decides.
 
 ## 3. AI components
 - **Priority model**: RandomForest (150 trees) over 8 features (type, age, consciousness, breathing, bleeding, chest pain, pain level, pregnancy). Trained on 5,000 synthetic rule-derived samples with 5% label noise. `python manage.py train_priority_model` prints precision/recall/F1.

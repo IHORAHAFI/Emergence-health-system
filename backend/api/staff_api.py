@@ -24,12 +24,17 @@ from django.db.models import Count, Q
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import permissions, status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 
 from patient_monitoring import test_requests as tr
 from patient_monitoring.models import MedicalTestRequest as R
+
+
+class AuthThrottle(AnonRateThrottle):
+    scope = "auth"
 
 
 def _operator(request):
@@ -138,6 +143,7 @@ def stats(request):
 # ------------------------------------------------------------------ password
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([AuthThrottle])
 def password_reset(request):
     email = str(request.data.get("email", "")).strip()
     User = get_user_model()
@@ -153,6 +159,7 @@ def password_reset(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([AuthThrottle])
 def password_reset_confirm(request):
     User = get_user_model()
     try:

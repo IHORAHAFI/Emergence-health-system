@@ -5,6 +5,12 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import 'tracking_screen.dart';
 
+/// Location part of the request. Nothing is sent when the patient did not share a position.
+Map<String, dynamic> locationFields(Position? p) => p == null
+    ? {'location_source': 'none', 'location_consent': false}
+    : {'latitude': p.latitude, 'longitude': p.longitude, 'location_accuracy_m': p.accuracy,
+        'location_source': 'gps', 'location_consent': true};
+
 class EmergencyRequestScreen extends StatefulWidget {
   const EmergencyRequestScreen({super.key});
   @override
@@ -25,7 +31,7 @@ class _EmergencyRequestScreenState extends State<EmergencyRequestScreen> {
 
   String _type = 'other';
   bool _conscious = true, _breathing = false, _bleeding = false, _chest = false, _pregnant = false;
-  double _pain = 3;
+  double _pain = 0;
   final _desc = TextEditingController();
   final _age = TextEditingController();
   Position? _pos;
@@ -51,17 +57,13 @@ class _EmergencyRequestScreenState extends State<EmergencyRequestScreen> {
   }
 
   Future<void> _send() async {
-    if (_pos == null) return;
+    // GPS is never required: without it the team calls the patient
     setState(() => _sending = true);
     try {
       final em = await ApiService.instance.createEmergency({
         'emergency_type': _type,
         'description': _desc.text,
-        'latitude': _pos!.latitude,
-        'longitude': _pos!.longitude,
-        'location_accuracy_m': _pos!.accuracy,
-        'location_source': 'gps',
-        'location_consent': true,
+        ...locationFields(_pos),
         'conscious': _conscious,
         'breathing_difficulty': _breathing,
         'severe_bleeding': _bleeding,
@@ -73,7 +75,7 @@ class _EmergencyRequestScreenState extends State<EmergencyRequestScreen> {
       if (!mounted) return;
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => TrackingScreen(emergencyId: em.id)));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not sent: $e Call 912 if you cannot send.')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -134,8 +136,13 @@ class _EmergencyRequestScreenState extends State<EmergencyRequestScreen> {
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD92D20), minimumSize: const Size.fromHeight(60)),
           icon: const Icon(Icons.emergency),
           label: Text(_sending ? 'Sending…' : 'SEND EMERGENCY REQUEST'),
-          onPressed: (_pos == null || _sending) ? null : _send,
+          onPressed: _sending ? null : _send,
         ),
+        if (_pos == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('You can send without a location. We will call you.', textAlign: TextAlign.center),
+          ),
         const SizedBox(height: 8),
         const Text('Prototype system - in a real emergency also call 912.',
             textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),

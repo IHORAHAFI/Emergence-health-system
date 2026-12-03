@@ -66,7 +66,7 @@ class _CaregiverPatientScreenState extends State<CaregiverPatientScreen> {
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.emergency, color: AppColors.emergency, size: 40),
         title: Text('Get emergency help for ${_d?['name']}?'),
-        content: const Text('Your current location will be sent as the place where help is needed.'),
+        content: const Text('Your location is sent if your phone can find it. If not, the team will call you.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.emergency),
@@ -76,9 +76,15 @@ class _CaregiverPatientScreenState extends State<CaregiverPatientScreen> {
     );
     if (ok != true) return;
     await _run(() async {
-      final pos = await LocationService.current();
+      Map<String, dynamic> where = {};
+      try {
+        final pos = await LocationService.current().timeout(const Duration(seconds: 10));
+        where = {'latitude': pos.latitude, 'longitude': pos.longitude};
+      } catch (_) {
+        // no GPS: the request is sent without it and the team calls
+      }
       await ApiService.instance.post('/caregivers/patients/$_pid/emergency/', {
-        'latitude': pos.latitude, 'longitude': pos.longitude, 'description': 'Caregiver requested help',
+        ...where, 'description': 'Caregiver requested help',
       });
     }, 'Emergency help requested');
   }

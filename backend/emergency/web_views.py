@@ -9,6 +9,7 @@ from django.core.paginator import Paginator
 from django.db.models import Avg, Count, F, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -18,7 +19,7 @@ from ambulances.models import Ambulance, AmbulanceAssignment
 from hospitals.models import Hospital
 from notifications.models import Notification
 from . import services
-from .models import EmergencyRequest, StatusLog
+from .models import EmergencyRequest, EmergencyVerification, StatusLog
 
 STAFF = ("admin", "operator", "hospital")
 DISPATCH = ("admin", "operator")
@@ -48,7 +49,7 @@ def _is_dispatcher(u):
 
 
 def _scope(user):
-    qs = EmergencyRequest.objects.select_related("patient", "assigned_hospital", "assigned_ambulance")
+    qs = EmergencyRequest.objects.select_related("patient", "assigned_hospital", "assigned_ambulance", "verification")
     if user.role == "hospital" and not user.is_superuser:
         qs = qs.filter(assigned_hospital_id=user.hospital_id) if user.hospital_id else qs.none()
     return qs
@@ -68,6 +69,14 @@ def dashboard(request):
         "total": qs.count(), "pending": qs.filter(status="pending").count(),
         "active": active.count(), "critical": active.filter(priority="critical").count(),
         "completed": qs.filter(status="completed").count(),
+        "unaccepted": active.filter(accepted_at__isnull=True).count(),
+        "accepted": active.filter(accepted_at__isnull=False).count(),
+        "verifying": active.filter(verification__status__in=["received", "verifying", "pending"]).count(),
+        "review": active.filter(verification__status__in=["needs_review", "failed"]).count(),
+        "high": active.filter(Q(priority__in=["critical", "high"])
+                              | Q(verification__assessed_priority__in=["critical", "high"])).count(),
+        "assigned": active.filter(assigned_ambulance__isnull=False).count(),
+        "dispatched": active.filter(status__in=["en_route", "on_scene", "transporting"]).count(),
         "amb_free": amb.filter(status="available").count(),
         "amb_busy": amb.filter(status__in=["assigned", "dispatched", "on_the_way", "arrived", "busy"]).count(),
         "hospitals": Hospital.objects.filter(is_active=True).count(),
@@ -97,7 +106,8 @@ def dashboard(request):
                   "tests": per_day_of(MedicalTestRequest.objects.all(), "requested_at"),
                   "alerts": per_day_of(EmergencyAlert.objects.filter(emergency__in=qs), "created_at")},
     }
-    attention = active.filter(Q(priority__in=["critical", "high"]) | Q(status="pending")).order_by(
+    attention = active.filter(Q(priority__in=["critical", "high"]) | Q(status="pending")
+                              | Q(verification__assessed_priority__in=["critical", "high"])).order_by(
         "status", "-created_at")[:8]
     activity = StatusLog.objects.select_related("emergency", "by").filter(emergency__in=qs).order_by("-at")[:10]
     from patient_monitoring.models import EmergencyAlert
@@ -135,12 +145,27 @@ def emergencies_list(request):
     for f in ("status", "priority", "emergency_type"):
         if request.GET.get(f):
             qs = qs.filter(**{f: request.GET[f]})
+    for param, field in (("verification", "verification__status"), ("assessed", "verification__assessed_priority")):
+        if request.GET.get(param):
+            qs = qs.filter(**{field: request.GET[param]})
+    if request.GET.get("hospital", "").isdigit():
+        qs = qs.filter(assigned_hospital_id=request.GET["hospital"])
+    if request.GET.get("ambulance") in ("yes", "no"):
+        qs = qs.filter(assigned_ambulance__isnull=request.GET["ambulance"] == "no")
+    try:
+        day = parse_date(request.GET.get("date", ""))
+    except ValueError:  # e.g. 2026-02-31
+        day = None
+    if day:
+        qs = qs.filter(created_at__date=day)
     page = Paginator(qs, 15).get_page(request.GET.get("page"))
     params = request.GET.copy()
     params.pop("page", None)
     return render(request, "dashboard/emergencies.html", {
         "page": page, "q": q, "params": params.urlencode(), "statuses": EmergencyRequest.Status.choices,
-        "priorities": EmergencyRequest.PRIORITY_CHOICES, "types": EmergencyRequest.Type.choices})
+        "priorities": EmergencyRequest.PRIORITY_CHOICES, "types": EmergencyRequest.Type.choices,
+        "verifications": EmergencyVerification.Status.choices, "assessed": EmergencyVerification.PRIORITY,
+        "hospitals": Hospital.objects.filter(is_active=True)})
 
 
 @staff_required
@@ -174,12 +199,21 @@ def emergency_action(request, pk):
             services.update_status(em, new, request.user, request.POST.get("note", ""))
         elif act == "accept" and dispatcher:
             services.accept_emergency(em, request.user)
+        elif act == "verify" and dispatcher:
+            from . import verification
+            verification.request(em, "operator")
+            services.log_status(em, "Verification restarted", request.user)
+        elif act == "ask" and dispatcher:
+            services.request_info(em, request.user, request.POST.get("question", ""))
         elif act == "priority" and dispatcher:
             from ai_recommendation.recommender import recommend_hospitals
+            if request.POST.get("priority") not in dict(EmergencyRequest.PRIORITY_CHOICES):
+                raise ValueError("Choose a priority.")
             em.priority = request.POST["priority"]
             em.priority_overridden = True
             em.triage_method = "operator"
-            em.recommendations = recommend_hospitals(em.latitude, em.longitude, em.emergency_type, em.priority)
+            if em.location_source != "none":
+                em.recommendations = recommend_hospitals(em.latitude, em.longitude, em.emergency_type, em.priority)
             em.save()
             services.log_status(em, f"Priority overridden to {em.priority}", request.user)
         elif act == "dispatch" and dispatcher:
@@ -426,6 +460,13 @@ def home_vitals_control(request):
     except hv.HomeVitalsError as e:
         return JsonResponse({"detail": str(e)}, status=400)
     return JsonResponse({"detail": "Unknown action."}, status=400)
+
+
+@staff_required
+def verification_feed(request, pk):
+    from django.http import JsonResponse
+    from . import verification
+    return JsonResponse(verification.for_staff(get_object_or_404(_scope(request.user), pk=pk)))
 
 
 @staff_required

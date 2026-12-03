@@ -147,6 +147,12 @@ class ApiService {
     return (list as List).map((e) => Emergency.fromJson(e)).toList();
   }
 
+  /// The patient's own answer: confirmed / cancelled / unable.
+  Future<Emergency> confirmEmergency(int id, String answer) async =>
+      Emergency.fromJson(await post('/emergencies/$id/confirm/', {'answer': answer}));
+  Future<void> verifyEmergency(int id) => post('/emergencies/$id/verify/');
+  Future<void> askPatient(int id, String question) => post('/emergencies/$id/ask/', {'question': question});
+
   Future<Emergency> setStatus(int id, String status) async =>
       Emergency.fromJson(await post('/emergencies/$id/status/', {'status': status}));
 

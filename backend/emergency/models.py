@@ -2,6 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class EmergencyRequest(models.Model):
@@ -236,3 +237,63 @@ class AmbulanceJourney(models.Model):
 
     def __str__(self):
         return f"Journey {self.pk} {self.ambulance_id} -> {self.emergency_id} [{self.status}] (SIMULATED)"
+
+
+class EmergencyVerification(models.Model):
+    """Automatic verification of one emergency (see emergency/verification.py). A separate table, so a verification
+    can never overwrite the request or its response status. Advice only: it cannot reject or close anything."""
+
+    class Status(models.TextChoices):
+        RECEIVED = "received", "Received"
+        VERIFYING = "verifying", "Verifying"
+        PENDING = "pending", "Will try again"
+        COMPLETED = "completed", "Verification completed"
+        FAILED = "failed", "Verification failed"
+        NEEDS_REVIEW = "needs_review", "Needs operator review"
+
+    class Confirmation(models.TextChoices):
+        CONFIRMED = "confirmed", "Confirmed by patient"
+        CANCELLED = "cancelled", "Cancelled by patient"
+        UNABLE = "unable", "Unable to respond"
+
+    PRIORITY = [("critical", "Critical"), ("high", "High"), ("medium", "Medium"), ("low", "Low"),
+                ("undetermined", "Undetermined")]
+
+    emergency = models.OneToOneField(EmergencyRequest, on_delete=models.CASCADE, related_name="verification")
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.RECEIVED)
+    assessed_priority = models.CharField(max_length=12, choices=PRIORITY, default="undetermined")
+    confirmation = models.CharField(max_length=10, choices=Confirmation.choices, blank=True)
+    confirmation_at = models.DateTimeField(null=True, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    ai = models.JSONField(default=dict, blank=True, help_text="AI-written summary - never evidence")
+    verified_at = models.DateTimeField(null=True, blank=True)
+    notified_at = models.DateTimeField(null=True, blank=True)
+    # durable job queue
+    pending = models.BooleanField(default=True)
+    trigger = models.CharField(max_length=20, default="created")
+    run_after = models.DateTimeField(default=timezone.now)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    error = models.CharField(max_length=100, blank=True, help_text="Error type only - no patient data")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["pending", "run_after"], name="verification_queue")]
+
+    def __str__(self):
+        return f"{self.emergency_id}: {self.status}"
+
+
+class VerificationRun(models.Model):
+    """History: one row per finished run, never changed."""
+    verification = models.ForeignKey(EmergencyVerification, on_delete=models.CASCADE, related_name="runs")
+    trigger = models.CharField(max_length=20)
+    status = models.CharField(max_length=15, choices=EmergencyVerification.Status.choices)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.CharField(max_length=100, blank=True)
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-finished_at", "-id"]

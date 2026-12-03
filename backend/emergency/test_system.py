@@ -112,15 +112,18 @@ class EmergencyRequestTests(Base):
         em = EmergencyRequest.objects.get()
         self.assertEqual((em.location_source, em.latitude, em.location_description), ("manual", -1.97, "near the market"))
 
-    def test_gps_without_consent_rejected(self):
-        r = self.patient_request(location_consent="")
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(EmergencyRequest.objects.count(), 0)
+    # Requirement changed (December 2026): a request is never refused because of its location.
+    def test_gps_without_consent_is_dropped_but_request_kept(self):
+        self.patient_request(location_consent="")
+        em = EmergencyRequest.objects.get()
+        self.assertEqual((em.location_source, em.location_consent), ("none", False))
+        self.assertNotEqual((em.latitude, em.longitude), KIGALI)
+        self.assertEqual(em.location_history.count(), 0)
 
-    def test_missing_location_rejected(self):
-        r = self.patient_request(latitude="", longitude="")
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(EmergencyRequest.objects.count(), 0)
+    def test_missing_location_request_kept(self):
+        self.patient_request(latitude="", longitude="")
+        em = EmergencyRequest.objects.get()
+        self.assertEqual((em.location_source, em.assigned_ambulance), ("none", None))
 
     def test_duplicate_submission_prevented(self):
         self.patient_request()

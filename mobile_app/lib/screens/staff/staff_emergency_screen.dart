@@ -11,6 +11,7 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/emergency_map.dart';
 import '../../widgets/priority_badge.dart';
+import '../../widgets/verification_card.dart';
 import '../../widgets/vitals_chart.dart';
 
 /// One emergency for operators and medical staff. Everything shown comes from role-checked endpoints:
@@ -129,6 +130,19 @@ class _StaffEmergencyScreenState extends State<StaffEmergencyScreen> {
           icon: const Icon(Icons.check_circle),
           label: const Text('Accept request'),
         ),
+      ],
+      if (e.verification.isNotEmpty) ...[
+        const SectionTitle('Automatic verification'),
+        StaffVerificationCard(verification: e.verification),
+        if (_operator && e.isActive)
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(
+                onPressed: () => _do(() => ApiService.instance.verifyEmergency(e.id), 'Checking again'),
+                icon: const Icon(Icons.refresh), label: const Text('Check again')),
+            for (final q in StaffVerificationCard.questions(e.verification))
+              ActionChip(label: Text('Ask: $q'),
+                  onPressed: () => _do(() => ApiService.instance.askPatient(e.id, q), 'Question sent')),
+          ]),
       ],
       const SectionTitle('Patient'),
       Card(

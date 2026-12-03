@@ -7,6 +7,7 @@ class PriorityBadge extends StatelessWidget {
   static Color colorFor(String p) => switch (p) {
         'critical' => Colors.red.shade700,
         'high' => Colors.orange.shade700,
+        'undetermined' => Colors.blueGrey,
         'medium' => Colors.amber.shade700,
         _ => Colors.green.shade700,
       };

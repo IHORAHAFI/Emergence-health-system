@@ -246,9 +246,13 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
     });
     try {
       Position? pos;
-      final perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.always || perm == LocationPermission.whileInUse) {
-        pos = await Geolocator.getCurrentPosition().timeout(const Duration(seconds: 8));
+      try {
+        final perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.always || perm == LocationPermission.whileInUse) {
+          pos = await Geolocator.getCurrentPosition().timeout(const Duration(seconds: 8));
+        }
+      } catch (_) {
+        // GPS failed or was too slow: the request is sent without it
       }
       if (pos != null) {
         final em = await ApiService.instance.createEmergency({

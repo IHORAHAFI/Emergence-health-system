@@ -23,6 +23,7 @@ urlpatterns = [
     path("emergencies/", web_views.emergencies_list, name="emergencies"),
     path("emergency/<int:pk>/", web_views.emergency_detail, name="emergency_detail"),
     path("emergency/<int:pk>/action/", web_views.emergency_action, name="emergency_action"),
+    path("emergency/<int:pk>/verification.json", web_views.verification_feed, name="verification_feed"),
     path("live-locations.json", web_views.live_locations, name="live_locations"),
     path("measurements.json", web_views.measurements_feed, name="measurements_feed"),
     path("iot.json", web_views.iot_feed, name="iot_feed"),

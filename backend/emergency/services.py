@@ -72,6 +72,9 @@ def triage(em):
             em.priority = "high"  # fail safe: treat as urgent
         em.ai_confidence = None
         em.triage_method = "rule_fallback"
+    if em.location_source == "none":
+        em.recommendations = []  # distances from a placeholder would be invented
+        return
     try:
         em.recommendations = recommend_hospitals(em.latitude, em.longitude, em.emergency_type, em.priority)
     except Exception:
@@ -80,6 +83,10 @@ def triage(em):
 
 
 # ------------------------------------------------------------ ambulance handling
+def _eta(km):
+    return None if km is None else eta_minutes(km, settings.AMBULANCE_AVG_SPEED_KMH)
+
+
 def open_assignment(em):
     return em.assignments.filter(released_at__isnull=True).select_related("ambulance").first()
 
@@ -96,18 +103,23 @@ def release_assignment(em, outcome=AmbulanceAssignment.Outcome.COMPLETED):
     return asg.ambulance
 
 
-def _reserve_ambulance(em, by=None):
+def _reserve_ambulance(em, by=None, hospital=None):
     """Try candidates best-first. The conditional UPDATE ... WHERE status='available'
     is atomic in the database, so two simultaneous requests can never both win the
     same ambulance; the partial unique constraint on AmbulanceAssignment is a second guard."""
-    for amb, dist, reason in rank_ambulances(em.latitude, em.longitude, em.priority):
+    located = em.location_source != "none"
+    # without a patient location: nearest to the chosen hospital, and no distance or arrival time is claimed
+    lat, lng = (em.latitude, em.longitude) if located or not hospital else (hospital.latitude, hospital.longitude)
+    for amb, dist, reason in rank_ambulances(lat, lng, em.priority):
+        if not located:
+            dist, reason = None, f"{amb.get_ambulance_type_display()} - patient location unknown"
         if Ambulance.objects.filter(pk=amb.pk, status=A.AVAILABLE).update(status=A.ASSIGNED) != 1:
             continue  # someone else took it a moment ago
         try:
             with transaction.atomic():
                 AmbulanceAssignment.objects.create(
                     ambulance=amb, emergency=em, assigned_by=by, distance_km=dist,
-                    eta_minutes=eta_minutes(dist, settings.AMBULANCE_AVG_SPEED_KMH),
+                    eta_minutes=_eta(dist),
                     start_latitude=amb.latitude, start_longitude=amb.longitude)
         except IntegrityError:
             Ambulance.objects.filter(pk=amb.pk, status=A.ASSIGNED).update(status=A.AVAILABLE)
@@ -134,11 +146,11 @@ def dispatch(em, hospital_id=None, by=None):
         release_assignment(em, AmbulanceAssignment.Outcome.RELEASED)
         em.assigned_ambulance = None
 
-    ambulance, dist, reason = _reserve_ambulance(em, by)
+    ambulance, dist, reason = _reserve_ambulance(em, by, hospital)
     if ambulance:
         em.assigned_ambulance = ambulance
         em.ambulance_distance_km = dist
-        em.eta_minutes = eta_minutes(dist, settings.AMBULANCE_AVG_SPEED_KMH)
+        em.eta_minutes = _eta(dist)
         em.status = S.ASSIGNED
         em.dispatched_at = timezone.now()
     else:
@@ -151,7 +163,9 @@ def dispatch(em, hospital_id=None, by=None):
     if ambulance:
         notify_user(em.patient, "Ambulance assigned",
                     f"{em.reference}: ambulance {ambulance.plate_number} is assigned. "
-                    f"Estimated arrival about {em.eta_minutes:.0f} min (estimate, not live traffic).",
+                    + (f"Estimated arrival about {em.eta_minutes:.0f} min (estimate, not live traffic)."
+                       if em.eta_minutes is not None else "Please tell the team where you are.")
+                    + (f" Hospital: {hospital.name}." if hospital else ""),
                     em, sms_too=True)
         if ambulance.driver:
             notify_user(ambulance.driver, f"NEW {em.priority.upper()} emergency {em.reference}", summary,
@@ -180,25 +194,57 @@ def find_duplicate(patient):
             .exclude(status__in=[S.COMPLETED, S.CANCELLED]).first())
 
 
+def _save_request(patient, data, allow_duplicate):
+    """Saves the request and its verification job in one transaction. No AI, network or message here."""
+    from . import verification
+    from .models import EmergencyLocation, EmergencyVerification
+    with transaction.atomic():
+        # one request per patient at a time: a double tap waits here and then finds the first request
+        EmergencyRequest.patient.field.related_model.objects.select_for_update().get(pk=patient.pk)
+        existing = None if allow_duplicate else find_duplicate(patient)
+        if existing is None:
+            em = EmergencyRequest(patient=patient, **data)
+            em.location_updated_at = timezone.now()
+            try:  # first value from simple rules; triage() replaces it a moment later
+                em.priority = _rule_priority({f.name: getattr(em, f.name) for f in em._meta.concrete_fields
+                                              if f.name not in ("patient", "assigned_hospital", "assigned_ambulance",
+                                                                "accepted_by")})
+            except Exception:
+                em.priority = "high"
+            em.triage_method = "rule_fallback"
+            em.save()
+            if em.location_source in ("gps", "manual"):
+                EmergencyLocation.objects.create(emergency=em, latitude=em.latitude, longitude=em.longitude,
+                                                 accuracy_m=em.location_accuracy_m, source=em.location_source,
+                                                 recorded_at=em.location_updated_at, submitted_by=patient)
+            return em, EmergencyVerification.objects.create(emergency=em)
+    log_status(existing, "Repeated submission while this request is open", patient)
+    verification.request_safely(existing, "repeated", timedelta(seconds=30))
+    raise DuplicateEmergency(existing)
+
+
 def create_emergency(patient, data, allow_duplicate=False, auto_dispatch=True):
-    if not allow_duplicate:
-        existing = find_duplicate(patient)
-        if existing:
-            raise DuplicateEmergency(existing)
+    """save -> operators alerted + verification started -> triage -> dispatch. Each step after the save may fail
+    without losing the request, and the operator alert waits for none of them."""
+    from . import alert_workflow, verification
     if not data.get("contact_phone"):
         data["contact_phone"] = patient.phone
     # the model's default is True (demo data); a request from a real patient is NOT simulated unless the caller
     # (the demo simulators) says so explicitly
     data.setdefault("is_simulated", False)
-    em = EmergencyRequest(patient=patient, **data)
-    em.location_updated_at = timezone.now()
+    em, v = _save_request(patient, data, allow_duplicate)
+    transaction.on_commit(lambda: verification.kick(v.pk))  # background thread: returns at once
+    for alert in (lambda: alert_workflow.start(em),         # siren + dashboard refresh
+                  lambda: notify_responders(f"NEW emergency {em.reference}",
+                                            emergency_summary(em) + ". Verification is running.", em)):
+        try:
+            with transaction.atomic():
+                alert()
+        except Exception:
+            log.exception("operator alert failed for %s", em.reference)
+    nudge_operators(em)
     triage(em)
-    em.save()
-    if em.location_source in ("gps", "manual"):
-        from .models import EmergencyLocation
-        EmergencyLocation.objects.create(emergency=em, latitude=em.latitude, longitude=em.longitude,
-                                         accuracy_m=em.location_accuracy_m, source=em.location_source,
-                                         recorded_at=em.location_updated_at, submitted_by=patient)
+    em.save(update_fields=["age", "priority", "ai_confidence", "triage_method", "recommendations", "updated_at"])
     note = (f"Created. AI priority={em.priority} (confidence {em.ai_confidence})"
             if em.triage_method == "ml_model" else f"Created. AI unavailable - rule-based priority={em.priority}")
     log_status(em, note, patient)
@@ -214,7 +260,10 @@ def create_emergency(patient, data, allow_duplicate=False, auto_dispatch=True):
         log.exception("Automatic dispatch failed for %s", em.reference)
         em.refresh_from_db()
         log_status(em, "Automatic dispatch failed - operator must dispatch manually")
-        notify_responders(f"MANUAL DISPATCH NEEDED {em.reference}", emergency_summary(em), em)
+        try:
+            notify_responders(f"MANUAL DISPATCH NEEDED {em.reference}", emergency_summary(em), em)
+        except Exception:  # the siren (alert schedule) still rings; the patient must not see an error
+            log.exception("operator message failed for %s", em.reference)
     if profile and profile.notify_emergency_contact and profile.emergency_contact_phone:
         sms(profile.emergency_contact_phone, "Emergency alert",
             f"{patient.get_full_name() or patient.username} requested emergency help ({em.reference}).", em)
@@ -243,10 +292,34 @@ def accept_emergency(em, operator):
     em.refresh_from_db()
     if updated:
         log_status(em, f"Accepted by operator {operator.get_full_name() or operator.username}", operator)
+        notify_user(em.patient, f"Emergency {em.reference}: accepted",
+                    "An operator is now handling your request.", em)
         nudge_operators(em)
         from . import alert_workflow
         alert_workflow.cancelled(em, operator)  # audit: remaining alerts + AI takeover cancelled
     return em
+
+
+def patient_message(em, patient, text):
+    name = patient.get_full_name() or patient.username
+    log_status(em, f"Message from Patient: {text[:200]}", patient)
+    notify_responders(f"Message from patient - {em.reference}", f"{name}: {text}", em)
+    if em.assigned_hospital:
+        notify_hospital(em.assigned_hospital, f"Message from patient - {em.reference}", f"{name}: {text}", em)
+    nudge_operators(em)
+    from . import verification
+    verification.request_safely(em, "message")
+
+
+def request_info(em, operator, question):
+    """Operator asks the patient a question. Asking never pauses the response."""
+    question = question.strip()[:200]
+    if not question:
+        raise ValueError("Type a question.")
+    if not em.is_active:
+        raise ValueError("This request is already closed.")
+    log_status(em, f"Question to patient: {question}", operator)
+    notify_user(em.patient, f"Question about {em.reference}", question, em)
 
 
 @transaction.atomic

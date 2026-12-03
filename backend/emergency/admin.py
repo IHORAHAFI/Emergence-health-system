@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import EmergencyRequest, StatusLog
+from .models import EmergencyRequest, EmergencyVerification, StatusLog, VerificationRun
 
 
 class StatusLogInline(admin.TabularInline):
@@ -17,3 +17,24 @@ class EmergencyAdmin(admin.ModelAdmin):
     search_fields = ("reference", "patient__username", "patient__last_name", "description")
     readonly_fields = ("reference",)
     inlines = [StatusLogInline]
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """Audit data: can be read, never edited."""
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(EmergencyVerification)
+class VerificationAdmin(ReadOnlyAdmin):
+    list_display = ("emergency", "status", "assessed_priority", "confirmation", "verified_at", "error")
+    list_filter = ("status", "assessed_priority")
+
+
+@admin.register(VerificationRun)
+class VerificationRunAdmin(ReadOnlyAdmin):
+    list_display = ("verification", "trigger", "status", "error", "finished_at")
+    list_filter = ("status", "trigger")

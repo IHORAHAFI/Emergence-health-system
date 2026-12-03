@@ -1,8 +1,8 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenRefreshView
 
-from accounts.views import MeView, PatientProfileView, RegisterView, register_fcm_token
+from accounts.views import LoginView, MeView, PatientProfileView, RegisterView, register_fcm_token
 from ambulances.views import AmbulanceViewSet
 from emergency.views import EmergencyViewSet, ai_preview
 from hospitals.views import HospitalViewSet
@@ -23,7 +23,7 @@ router.register("notifications", NotificationViewSet, basename="notification")
 
 urlpatterns = [
     path("auth/register/", RegisterView.as_view()),
-    path("auth/login/", TokenObtainPairView.as_view()),
+    path("auth/login/", LoginView.as_view()),
     path("auth/refresh/", TokenRefreshView.as_view()),
     path("auth/me/", MeView.as_view()),
     path("auth/profile/", PatientProfileView.as_view()),
