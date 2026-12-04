@@ -71,7 +71,10 @@ void main() {
     await tester.tap(find.text('NO'));
     await tester.pump();
     expect(find.text("I can't breathe properly"), findsOneWidget);
-    expect(find.bySemanticsLabel('I feel dizzy'), findsOneWidget);    // screen-reader label present
+    expect(find.bySemanticsLabel('I need emergency help'), findsOneWidget);  // screen-reader label present
+    for (final gone in ['I have pain', 'I feel dizzy', 'I feel weak', 'I have a fever', "I can't speak", "I can't move"]) {
+      expect(find.text(gone), findsNothing);                          // only emergency cards are offered
+    }
     await tester.tap(find.text("I can't breathe properly"));
     await tester.pump();
     await tester.ensureVisible(find.text('Send'));
