@@ -15,7 +15,7 @@
     <div class="d-flex flex-wrap gap-2">
       {% if phone %}<a class="btn btn-sm btn-outline-danger" href="tel:{{ phone }}"><i class="bi bi-telephone-fill" aria-hidden="true"></i> Call patient</a>{% endif %}
       {% if p.emergency_contact_phone %}<a class="btn btn-sm btn-outline-secondary" href="tel:{{ p.emergency_contact_phone }}"><i class="bi bi-person-lines-fill" aria-hidden="true"></i> Call emergency contact</a>{% endif %}
-      {% if can_dispatch and em.is_active %}<form method="post" action="{% url 'emergency_action' em.id %}" id="sit-accept" class="{% if em.accepted_at %}d-none{% endif %}">{% csrf_token %}<input type="hidden" name="action" value="accept"><button class="btn btn-sm btn-danger"><i class="bi bi-check2-circle" aria-hidden="true"></i> Accept (stop alarm)</button></form>
+      {% if can_dispatch and em.is_active %}<form method="post" action="{% url 'emergency_action' em.id %}" id="sit-accept" class="{% if em.accepted_at %}d-none{% endif %}">{% csrf_token %}<input type="hidden" name="action" value="accept"><button class="btn btn-sm btn-danger"><i class="bi bi-check2-circle" aria-hidden="true"></i> Accept request (stop alarm)</button></form>
       <a class="btn btn-sm btn-danger" href="#sec-d">Send ambulance</a>{% endif %}
     </div>
   </div>
