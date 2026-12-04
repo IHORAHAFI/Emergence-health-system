@@ -27,6 +27,7 @@ class MeasurementSerializer(serializers.Serializer):
     device = serializers.DictField(required=False)
     quality = serializers.DictField(required=False)
     emergency = serializers.CharField(required=False, allow_blank=True, max_length=40)
+    test_request = serializers.CharField(required=False, allow_blank=True, max_length=40)
 
     def validate_device(self, v):
         if len(str(v)) > 2000:

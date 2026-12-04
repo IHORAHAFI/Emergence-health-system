@@ -178,6 +178,7 @@ def ingest_batch(msgs, port=""):
             for i, _ in fresh:
                 results[i] = {"result": "saved"}
             saved = [r for _, r in fresh]
+            _to_tests(saved)
             for pid in {r.patient_id for r in saved}:
                 ids = [r.pk for r in saved if r.patient_id == pid]
                 _nudge(ids[-1] if len(ids) == 1 else None, pid)
@@ -185,6 +186,28 @@ def ingest_batch(msgs, port=""):
         dev.save(update_fields=["last_seen", "connected", "port", "boot_id", "firmware", "interval_ms",
                                 "sensor_state"])
     return results
+
+
+TEST_FIELD = {"temperature": "temperature_c", "heart_rate": "heart_rate_bpm", "spo2": "spo2_pct"}
+
+
+def _to_tests(saved):
+    """A REAL board the patient chose for a running test: its valid readings also go to that test."""
+    from .models import MedicalTestRequest
+    from . import services, test_requests
+    for r in saved:
+        if r.status != "VALID" or not r.patient_id or r.source != "REAL":
+            continue
+        req = MedicalTestRequest.objects.filter(patient_id=r.patient_id, status="testing", method="physical",
+                                                method_device=f"usb-{r.device.device_id}").first()
+        if req is None or TEST_FIELD[r.sensor_type] not in req.fields:
+            continue
+        value = float(r.value) if r.sensor_type == "temperature" else int(r.value)
+        try:
+            test_requests.record_test_reading(req, {TEST_FIELD[r.sensor_type]: value}, "bluetooth",
+                                              {"device_identifier": r.device.device_id})
+        except services.ReadingRejected:
+            log.exception("board reading not added to test %s", req.reference)
 
 
 def ingest(msg, port=""):

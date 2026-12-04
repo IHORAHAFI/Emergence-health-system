@@ -132,7 +132,16 @@ def _test_overview():
     return {"tests_pending": base.filter(status="pending").order_by("requested_at")[:8],
             "tests_running": base.filter(status__in=["accepted", "testing"]).select_related("session")[:8],
             "tests_done_today": base.filter(status="completed", completed_at__date=today).count(),
-            "show_tests": True}
+            "tests_stage": _test_stages(base), "show_tests": True}
+
+
+def _test_stages(base):
+    """Open test requests by workflow stage (patient_monitoring/test_methods.py), from the database."""
+    from collections import Counter
+    from patient_monitoring import test_methods
+    c = Counter(test_methods.stage(r) for r in base.filter(status__in=["accepted", "testing"]).prefetch_related("readings"))
+    return {"waiting": c["WAITING_FOR_PATIENT"], "measuring": c["MEASUREMENT_IN_PROGRESS"], "failed": c["FAILED"],
+            "review": c["AWAITING_OPERATOR_REVIEW"], "total": base.count()}
 
 
 @staff_required

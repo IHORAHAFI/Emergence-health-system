@@ -328,4 +328,5 @@ class DeviceChoiceAfterAcceptTests(TestCase):
         req = R.objects.create(patient=self.p1, tests=["temperature"])
         self.assertNotContains(self.client.get(reverse("patient_test_detail", args=[req.reference])), "use virtual devices")
         tr.accept(req, self.op)
-        self.assertContains(self.client.get(reverse("patient_test_detail", args=[req.reference])), "use virtual devices")
+        page = self.client.get(reverse("patient_test_detail", args=[req.reference]))
+        self.assertContains(page, "Start my test")  # the method choice for this test (test_methods.py)

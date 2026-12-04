@@ -18,7 +18,9 @@ import '../widgets/measure_widgets.dart';
 ///   result / failure  -> shown and sent at once (no Submit button); a poor signal is sent as INCONCLUSIVE with no
 ///                        value - a number is never invented to meet the deadline.
 class HeartRateScreen extends StatefulWidget {
-  const HeartRateScreen({super.key});
+  /// When set, the result is also added to this test request as a PHONE_ESTIMATE (or reported as a failure).
+  final String? testReference;
+  const HeartRateScreen({super.key, this.testReference});
   @override
   State<HeartRateScreen> createState() => _HeartRateScreenState();
 }
@@ -227,6 +229,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> with WidgetsBindingOb
     // Automatic submission: no Submit button.
     final s = await MeasurementOutbox.instance.submit({
       'client_id': MeasurementOutbox.newClientId(),
+      if (widget.testReference != null) 'test_request': widget.testReference,
       'kind': 'heart_rate',
       'status': result.outcome.name,
       'value': result.valid ? result.value : null,

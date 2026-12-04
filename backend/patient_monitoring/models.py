@@ -97,6 +97,15 @@ class MedicalTestRequest(models.Model):
     last_alert_at = models.DateTimeField(null=True, blank=True)
     ai_takeover_at = models.DateTimeField(null=True, blank=True)
     ai_response = models.JSONField(default=dict, blank=True, help_text="What the AI takeover did (audit)")
+    # how the patient measures (test_methods.py): physical / phone / manual / simulated
+    method = models.CharField(max_length=10, blank=True)
+    method_device = models.CharField(max_length=80, blank=True, help_text="bt-<id> or usb-<device_id> for physical")
+    method_chosen_at = models.DateTimeField(null=True, blank=True)
+    last_failure = models.CharField(max_length=200, blank=True)
+    last_failure_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-requested_at"]
@@ -155,6 +164,7 @@ class VitalSignReading(models.Model):
         BLUETOOTH = "bluetooth", "Bluetooth device"
         MANUAL = "manual", "Entered manually"
         SIMULATED = "simulated", "Simulated device (demo - not a real measurement)"
+        PHONE = "phone", "Phone camera estimate (not a medical device)"
 
     class Consciousness(models.TextChoices):
         ALERT = "alert", "Alert"

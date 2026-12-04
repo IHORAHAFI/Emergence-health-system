@@ -112,7 +112,27 @@ def submit(patient, d):
     if em is not None:
         from emergency import verification
         verification.request_safely(em, "vital_signs", verification.VITALS_GAP)
+    if d.get("test_request") and m.kind == PM.Kind.HEART_RATE:
+        _link_test(patient, d["test_request"], m)
     return m, True
+
+
+def _link_test(patient, ref, m):
+    """A camera heart rate taken for a test request: added to the test as PHONE_ESTIMATE (a failure is reported,
+    never stored as a value). The camera row itself stays as it is."""
+    from . import services, test_methods, test_requests
+    from .models import MedicalTestRequest
+    req = MedicalTestRequest.objects.filter(reference=ref, patient=patient).first()
+    if req is None or req.method != "phone":
+        return
+    try:
+        if m.is_valid:
+            test_requests.record_test_reading(req, {"heart_rate_bpm": int(round(float(m.value)))}, "phone", None,
+                                              entered_by=patient)
+        else:
+            test_methods.report_failure(req, patient, f"Camera measurement {m.status}: {m.failure_reason}")
+    except (services.ReadingRejected, test_methods.MethodError):
+        log.exception("camera result could not be added to test %s", ref)
 
 
 def publish(m):

@@ -89,7 +89,7 @@ class BluetoothReadingSerializer(serializers.Serializer):
     systolic_mmhg = serializers.IntegerField(required=False, allow_null=True)
     diastolic_mmhg = serializers.IntegerField(required=False, allow_null=True)
     respiratory_rate = serializers.IntegerField(required=False, allow_null=True)
-    device = DeviceSerializer()
+    device = DeviceSerializer(required=False)
 
 
 @api_view(["POST"])
@@ -99,15 +99,46 @@ def test_reading(request, ref):
     ser = BluetoothReadingSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
     data = dict(ser.validated_data)
-    device = data.pop("device")
+    device = data.pop("device", None)
+    source = request.data.get("source", "bluetooth")
+    if source not in ("bluetooth", "manual"):
+        return _error("source must be bluetooth or manual (phone estimates come from the camera measurement).")
+    if source == "bluetooth" and not device:
+        return _error("A device reading must name the device.")
     if data.get("systolic_mmhg") is not None and data.get("diastolic_mmhg") is not None \
             and data["systolic_mmhg"] <= data["diastolic_mmhg"]:
         return _error("Systolic pressure must be higher than diastolic - please re-measure.")
     try:
-        r = tr.record_test_reading(req, data, VitalSignReading.Source.BLUETOOTH, device, entered_by=request.user)
+        r = tr.record_test_reading(req, data, source, device, entered_by=request.user)
     except services.ReadingRejected as e:
         return _error(e)
     return Response(r.as_dict(), status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET", "POST"])
+def test_method(request, ref):
+    """GET: measurement methods that can really do this test. POST {"method", "device"}: start with one."""
+    from patient_monitoring import test_methods as tm
+    req = _own(request, ref)
+    if request.method == "POST":
+        try:
+            tm.choose_method(req, request.user, request.data.get("method"), request.data.get("device"))
+        except tm.MethodError as e:
+            return _error(e)
+    req.refresh_from_db()
+    return Response(tr.as_dict(req))
+
+
+@api_view(["POST"])
+def test_failure(request, ref):
+    """The measurement did not succeed (device disconnected, poor camera signal...). Nothing is stored as a value."""
+    from patient_monitoring import test_methods as tm
+    req = _own(request, ref)
+    try:
+        tm.report_failure(req, request.user, request.data.get("reason"))
+    except tm.MethodError as e:
+        return _error(e)
+    return Response(tr.as_dict(req))
 
 
 @api_view(["GET"])

@@ -75,6 +75,8 @@ urlpatterns = [
     path("tests/<str:ref>/", pa.test_detail),
     path("tests/<str:ref>/cancel/", pa.test_cancel),
     path("tests/<str:ref>/readings/", pa.test_reading),
+    path("tests/<str:ref>/method/", pa.test_method),
+    path("tests/<str:ref>/failure/", pa.test_failure),
     path("vitals/latest/", pa.latest_vitals),
     path("vitals/mine/", va.my_vitals),
     path("diseases/", pa.diseases),

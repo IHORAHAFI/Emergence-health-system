@@ -8,6 +8,7 @@ import '../services/ble_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'ble_connect_screen.dart';
+import 'heart_rate_screen.dart';
 
 /// Live status + results of one test request. Polls the backend while the request is open,
 /// so simulated readings started by the operator and real Bluetooth readings both appear automatically.
@@ -25,6 +26,7 @@ class _TestDetailScreenState extends State<TestDetailScreen> {
   StreamSubscription<BleMeasurement>? _bleSub;
   String? _deviceName;
   String? _lastSent;
+  Map<String, dynamic>? _wf; // workflow from the server: stage, methods that can really measure this test
 
   @override
   void initState() {
@@ -44,9 +46,11 @@ class _TestDetailScreenState extends State<TestDetailScreen> {
   Future<void> _load() async {
     try {
       final r = await ApiService.instance.getTest(widget.reference);
+      final w = Map<String, dynamic>.from(await ApiService.instance.get('/tests/${widget.reference}/method/'));
       if (!mounted) return;
       setState(() {
         _req = r;
+        _wf = Map<String, dynamic>.from(w['workflow'] ?? {});
         _error = null;
       });
       if (!r.isOpen) {
@@ -74,6 +78,117 @@ class _TestDetailScreenState extends State<TestDetailScreen> {
         if (mounted) toast(context, e, error: true);
       }
     });
+  }
+
+  Future<void> _choose(String method) async {
+    try {
+      String device = '';
+      if (method == 'physical') {
+        final devices = <Map>[
+          for (final t in (_wf!['tests'] as List)) ...(t['devices'] as List).cast<Map>()
+        ];
+        final unique = {for (final d in devices) d['id']: d}.values.toList();
+        if (unique.length > 1) {
+          final picked = await showDialog<String>(
+            context: context,
+            builder: (c) => SimpleDialog(title: const Text('Which device?'), children: [
+              for (final d in unique)
+                SimpleDialogOption(onPressed: () => Navigator.pop(c, d['id'] as String), child: Text('${d['name']} (${d['type']})')),
+            ]),
+          );
+          if (picked == null) return;
+          device = picked;
+        }
+      }
+      await ApiService.instance.post('/tests/${widget.reference}/method/', {'method': method, 'device': device});
+      await _load();
+      if (!mounted) return;
+      if (method == 'phone') {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => HeartRateScreen(testReference: widget.reference)));
+        _load();
+      } else if (method == 'manual') {
+        await _manual();
+      } else if (method == 'physical' && !device.startsWith('usb-')) {
+        await _connectDevice();
+      }
+    } catch (e) {
+      if (mounted) toast(context, e, error: true);
+    }
+  }
+
+  Future<void> _manual() async {
+    const fields = {
+      'temperature': [['temperature_c', 'Temperature (°C)']],
+      'blood_pressure': [['systolic_mmhg', 'Systolic (top number)'], ['diastolic_mmhg', 'Diastolic (bottom number)']],
+      'respiratory': [['respiratory_rate', 'Breaths per minute']],
+    };
+    final wanted = [for (final t in _req!.tests) ...?fields[t]];
+    final ctrl = {for (final f in wanted) f[0]: TextEditingController()};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Type your values'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Measure with your own instrument and type exactly what it shows. Saved as MANUAL ENTRY.'),
+            for (final f in wanted)
+              TextField(controller: ctrl[f[0]], keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: f[1])),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Send')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ApiService.instance.post('/tests/${widget.reference}/readings/', {
+        'source': 'manual',
+        for (final e in ctrl.entries) if (e.value.text.trim().isNotEmpty) e.key: num.tryParse(e.value.text.trim()),
+      });
+      if (mounted) toast(context, 'Values sent to the medical team');
+      _load();
+    } catch (e) {
+      if (mounted) toast(context, e, error: true);
+    }
+  }
+
+  Widget _methodPanel() {
+    final w = _wf;
+    if (w == null || (w['methods'] as List?)?.isEmpty != false) return const SizedBox.shrink();
+    final stage = (w['stage'] ?? '').toString();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Start my test', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('${stage.replaceAll('_', ' ')} · ${w['stage_text'] ?? ''}'),
+          if ((w['last_failure'] ?? '').toString().isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 8),
+                child: Text('Last attempt failed: ${w['last_failure']}. Try again or choose another method.',
+                    style: const TextStyle(color: AppColors.emergency))),
+          for (final t in (w['tests'] as List).cast<Map>())
+            if ((t['devices'] as List).isEmpty && (t['note'] ?? '').toString().isNotEmpty)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text('${t['label']}: ${t['note']}',
+                  style: const TextStyle(color: Colors.black54))),
+          const SizedBox(height: 8),
+          for (final m in (w['methods'] as List).cast<Map>())
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: OutlinedButton(
+                onPressed: m['available'] == true ? () => _choose(m['code'] as String) : null,
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52),
+                    backgroundColor: w['method'] == m['code'] ? AppColors.primary.withValues(alpha: .08) : null),
+                child: Text('${m['label']}  ·  ${m['source']}${m['available'] == true ? '' : '  (not possible for this test)'}',
+                    textAlign: TextAlign.center),
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 
   Future<void> _stopDevice() async {
@@ -131,7 +246,8 @@ class _TestDetailScreenState extends State<TestDetailScreen> {
                     for (final code in r.tests) _card(code, r),
                   ],
                 ),
-                if (r.isTesting) ...[const SizedBox(height: 16), _devicePanel()],
+                if (r.status == 'accepted' || r.isTesting) ...[const SizedBox(height: 16), _methodPanel()],
+                if (r.isTesting && _wf?['method'] == 'physical') ...[const SizedBox(height: 16), _devicePanel()],
                 const SizedBox(height: 16),
                 if (r.status == 'pending' || r.status == 'accepted')
                   OutlinedButton.icon(

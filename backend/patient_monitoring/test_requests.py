@@ -175,6 +175,7 @@ def complete(req, operator):
         raise TestRequestError("No measurement has been recorded yet - run the test first.")
     _stop_session(req, operator)
     req.status, req.completed_at = R.Status.COMPLETED, timezone.now()
+    req.reviewed_by, req.reviewed_at = operator, timezone.now()
     req.save()
     latest = summary(req)
     text = "; ".join(f"{v['label']} {v['display']}" for v in latest.values())
@@ -198,17 +199,24 @@ def record_test_reading(req, values, source, device_info, entered_by=None):
     req.refresh_from_db(fields=["status"])
     if req.status != R.Status.TESTING:
         raise services.ReadingRejected("This test is not running - no measurement can be stored.")
+    from . import test_methods
+    test_methods.check_reading(req, source, device_info)
     allowed = set(req.fields)
     data = {k: v for k, v in values.items() if k in allowed and v not in (None, "")}
     if not data:
         raise services.ReadingRejected("The device sent no value for the requested tests.")
+    from datetime import timedelta
+    dup = req.readings.filter(source=source, received_at__gte=timezone.now() - timedelta(seconds=10), **data).first()
+    if dup is not None:  # the same reading sent twice (double tap, network retry): keep one
+        return dup
     if "temperature_c" in data:
         from decimal import Decimal
         data["temperature_c"] = Decimal(str(round(float(data["temperature_c"]), 1)))
     r = VitalSignReading(
         emergency=None, test_request=req, patient=req.patient,  # always the request's own patient
         source=source, entered_by=entered_by, measured_at=timezone.now(),
-        device=services._device(req.patient, device_info, source == VitalSignReading.Source.SIMULATED), **data)
+        device=None if str(req.method_device).startswith("usb-") and source == "bluetooth"  # USB board: no BT row
+        else services._device(req.patient, device_info, source == VitalSignReading.Source.SIMULATED), **data)
     try:
         r.full_clean(exclude=["emergency", "test_request", "patient", "entered_by", "device"])
     except ValidationError as e:
@@ -224,6 +232,10 @@ def record_test_reading(req, values, source, device_info, entered_by=None):
         log.exception("threshold check failed (reading saved)")
     push(f"patient_{req.patient_id}", "test_reading", req)
     push("operators", "test_reading", req, critical=bool(hits))
+    if test_methods.stage(req) == "AWAITING_OPERATOR_REVIEW" and source != VitalSignReading.Source.SIMULATED:
+        _tell_operators(req, f"New result - {req.reference}",
+                        f"{req.patient_code}: {req.test_names} measured ({test_methods.SOURCE_LABEL.get(source)}). "
+                        "Awaiting your review.")
     return r
 
 
@@ -269,6 +281,8 @@ def summary(req):
         out[key] = {"label": LABELS[key], "explain": EXPLAIN[key], "value": value, "display": display, "unit": "mmHg" if key == "blood_pressure"
                     else UNITS[f], "at": r.measured_at.isoformat(), "device": r.device.name if r.device else "manual",
                     "device_id": r.device.device_identifier if r.device else "", "source": r.source,
+                    "source_label": {"bluetooth": "PHYSICAL_DEVICE", "phone": "PHONE_ESTIMATE", "manual": "MANUAL_ENTRY",
+                                     "simulated": "SIMULATED"}.get(r.source, r.source.upper()),
                     "simulated": r.is_simulated, "flags": services.threshold_flags(r)}
     return out
 
@@ -282,11 +296,14 @@ def as_dict(req, with_readings=True, limit=200):
          "started_at": req.started_at.isoformat() if req.started_at else None,
          "completed_at": req.completed_at.isoformat() if req.completed_at else None,
          "summary": summary(req), "units": UNITS}
+    from . import test_methods
+    d["workflow"] = test_methods.as_dict(req)
     session = getattr(req, "session", None)
     d["simulation"] = {"status": session.status, "step": session.step} if session else None
     if with_readings:
         d["readings"] = [{"at": r.measured_at.isoformat(), "device": r.device.name if r.device else "manual",
                           "device_id": r.device.device_identifier if r.device else "", "source": r.source,
+                          "source_label": test_methods.SOURCE_LABEL.get(r.source, r.source.upper()),
                           "simulated": r.is_simulated,
                           **{f: (float(getattr(r, f)) if f == "temperature_c" and getattr(r, f) is not None
                                  else getattr(r, f)) for f in UNITS}}

@@ -30,11 +30,15 @@
       <div class="section-title">Actions</div>
       {% if req.ai_takeover_at %}<div class="alert alert-dark small py-2"><b>AI takeover</b> after 3 unanswered alerts: {{ req.ai_response.action|default:"none" }}. {% if req.ai_response.action == 'started_simulation' %}Values are <b>SIMULATED</b>.{% endif %} A human must take responsibility.</div>{% endif %}
       {% if req.status == 'pending' %}
-        <form method="post" action="{% url 'test_request_action' req.reference %}">{% csrf_token %}<button name="action" value="accept" class="btn btn-success w-100 mb-2"><i class="bi bi-check2-circle"></i> Accept request</button></form>
+        <form method="post" action="{% url 'test_request_action' req.reference %}">{% csrf_token %}<button name="action" value="accept" class="btn btn-success w-100 mb-2"><i class="bi bi-check2-circle"></i> HANDLE REQUEST</button></form>
       {% elif not req.assigned_operator and req.is_open %}
         <form method="post" action="{% url 'test_request_action' req.reference %}">{% csrf_token %}<button name="action" value="claim" class="btn btn-danger w-100 mb-2"><i class="bi bi-person-check"></i> Take responsibility (stop alarm)</button></form>
       {% endif %}
       {% if req.status == 'accepted' or req.status == 'testing' %}
+        {% if req.method or data.readings %}<form method="post" action="{% url 'test_request_action' req.reference %}" class="mb-2" data-confirm="Ask the patient to measure again? They will choose a method again.">{% csrf_token %}<input type="hidden" name="action" value="retry">
+          <label class="form-label small" for="retry-note">Note for the patient (optional)</label><input id="retry-note" name="note" maxlength="150" class="form-control form-control-sm mb-1">
+          <button class="btn btn-outline-warning w-100"><i class="bi bi-arrow-repeat"></i> Ask patient to retry</button></form>{% endif %}
+        <details class="mb-2"><summary class="small">Run SIMULATED devices yourself (demo)</summary>
         {% if session %}
           <a class="btn btn-primary w-100 mb-2" href="{% url 'sim_panel' session.id %}"><i class="bi bi-broadcast-pin"></i> Open live IoT test</a>
         {% else %}
@@ -47,8 +51,8 @@
           <p class="small text-muted mb-2">Only the requested device{{ req.tests|length|pluralize }} will run: <b>{{ req.test_names }}</b>. Readings are stored as <b>SIMULATED</b> for {{ p.get_full_name|default:p.username }}.</p>
           <button class="btn btn-primary w-100"><i class="bi bi-play-circle"></i> Start IoT test</button>
         </form>
-        {% endif %}
-        <form method="post" action="{% url 'test_request_action' req.reference %}">{% csrf_token %}<button name="action" value="complete" class="btn btn-outline-success w-100 mb-2" {% if not data.readings %}disabled title="No measurement yet"{% endif %}><i class="bi bi-clipboard2-check"></i> Complete test &amp; send results</button></form>
+        {% endif %}</details>
+        <form method="post" action="{% url 'test_request_action' req.reference %}">{% csrf_token %}<button name="action" value="complete" class="btn btn-success w-100 mb-2" {% if not data.readings %}disabled title="No measurement yet"{% endif %}><i class="bi bi-clipboard2-check"></i> REVIEW RESULT &amp; send to patient</button></form>
       {% endif %}
       {% if req.is_open %}
         <form method="post" action="{% url 'test_request_action' req.reference %}" data-confirm="Cancel this request? The patient will be told.">{% csrf_token %}<button name="action" value="cancel" class="btn btn-outline-secondary w-100 btn-sm">Cancel request</button></form>
@@ -56,9 +60,20 @@
     </div>
   </div>
   <div class="col-lg-7">
+    <div class="card mb-3"><div class="card-header">Measurement workflow</div><div class="card-body">
+      <p class="mb-2"><span class="badge text-bg-dark">{{ data.workflow.stage }}</span> {{ data.workflow.stage_text }}</p>
+      {% if data.workflow.method %}<p class="mb-2"><b>Method chosen by the patient:</b> {{ data.workflow.method_label }}{% if data.workflow.method_device %} ({{ data.workflow.method_device }}){% endif %}</p>{% endif %}
+      {% if data.workflow.last_failure %}<div class="alert alert-warning py-2 small">Last attempt failed: {{ data.workflow.last_failure }}</div>{% endif %}
+      {% if data.workflow.reviewed_by %}<p class="mb-2 small">Reviewed by {{ data.workflow.reviewed_by }}.</p>{% endif %}
+      {% if data.workflow.tests %}<div class="table-responsive"><table class="table table-sm small mb-0"><caption class="small">What can measure each requested test (patient's own connected devices only)</caption>
+        <thead><tr><th scope="col">Test</th><th scope="col">Patient's devices</th><th scope="col">Phone estimate</th><th scope="col">Manual entry</th></tr></thead><tbody>
+        {% for t in data.workflow.tests %}<tr><td>{{ t.label }}</td><td>{% for d in t.devices %}{{ d.name }} ({{ d.type }}){% if not forloop.last %}, {% endif %}{% empty %}<span class="text-muted">None connected</span>{% endfor %}</td><td>{{ t.phone|yesno:"Yes (app),No" }}</td><td>{{ t.manual|yesno:"Yes,No" }}</td></tr>{% endfor %}
+        </tbody></table></div>{% endif %}
+    </div></div>
     <div class="card mb-3"><div class="card-header d-flex justify-content-between"><span>Results</span><a href="{% url 'patient_test_detail' req.reference %}">Patient's view</a></div>
       <div class="card-body">
-        {% if data.summary %}<div class="row g-2">{% for k, s in data.summary.items %}<div class="col-6 col-md-4"><div class="border rounded p-2"><div class="small text-muted">{{ s.label }}</div><div class="fs-5 fw-bold">{{ s.display }}</div><div class="small">{% if s.simulated %}<span class="badge badge-sim">SIMULATED</span>{% else %}<span class="badge bg-primary">REAL</span>{% endif %}</div></div></div>{% endfor %}</div>
+        {% if data.summary %}<div class="row g-2">{% for k, s in data.summary.items %}<div class="col-6 col-md-4"><div class="border rounded p-2"><div class="small text-muted">{{ s.label }}</div><div class="fs-5 fw-bold">{{ s.display }}</div><div class="small"><span class="badge {% if s.simulated %}badge-sim{% else %}bg-primary{% endif %}">{{ s.source_label }}</span> {{ s.at|slice:":16"|cut:"T"|default:"" }}</div></div></div>{% endfor %}</div>
+        {% if data.readings %}<details class="mt-2"><summary class="small">All readings ({{ data.readings|length }})</summary><ul class="small mb-0">{% for r in data.readings %}<li>{{ r.at|slice:":19" }} · {{ r.source_label }} · {{ r.device }} · {% if r.temperature_c %}{{ r.temperature_c }} °C {% endif %}{% if r.heart_rate_bpm %}{{ r.heart_rate_bpm }} bpm {% endif %}{% if r.spo2_pct %}SpO2 {{ r.spo2_pct }}% {% endif %}{% if r.systolic_mmhg %}{{ r.systolic_mmhg }}/{{ r.diastolic_mmhg }} mmHg {% endif %}{% if r.respiratory_rate %}{{ r.respiratory_rate }}/min{% endif %}</li>{% endfor %}</ul></details>{% endif %}
         {% else %}<p class="text-muted mb-0">No measurements yet.</p>{% endif %}
       </div></div>
     <div class="card"><div class="card-header">Previous test requests of this patient</div><div class="table-responsive"><table class="table table-sm">
@@ -73,12 +88,13 @@
 {% block scripts %}
 <script>
 // stay in sync if the request changes elsewhere (e.g. patient cancels)
-let st = "{{ req.status }}";
+let st = null;
 App.live(async () => {
   const r = await fetch("{% url 'test_data' req.reference %}", {credentials: 'same-origin'});
   if (!r.ok) return;
-  const now = (await r.json()).status;
-  if (now !== st) { st = now; App.refresh(); }  // in place: a reload would stop the siren
+  const d = await r.json(), now = [d.status, d.workflow.stage, d.workflow.method, (d.readings || []).length].join('|');
+  if (st !== null && now !== st) App.refresh();  // new reading / method / status: redraw in place (keeps the siren)
+  st = now;
 }, {interval: 5000});
 </script>
 {% endblock %}

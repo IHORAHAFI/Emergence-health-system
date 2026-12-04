@@ -54,10 +54,7 @@ def patient_test_detail(request, ref):
     req = _own_request(request.user, ref)
     if request.user.role != "patient" and not svc.is_operator(request.user):
         raise Http404
-    from .my_devices import choice_state
-    show = request.user.role == "patient" and req.status in ("accepted", "testing")
-    return render(request, "monitoring/patient_test_results.html", {"req": req, "data": svc.as_dict(req),
-                                                                     "devices": choice_state(request.user) if show else None})
+    return render(request, "monitoring/patient_test_results.html", {"req": req, "data": svc.as_dict(req)})
 
 
 @login_required
@@ -143,6 +140,10 @@ def test_request_action(request, ref):
                 raise svc.TestRequestError("This test is not running.")
             simulation.control(session, action, request.user)
             messages.success(request, f"{req.reference}: test {'paused' if action == 'pause' else 'resumed'}.")
+        elif action == "retry":
+            from . import test_methods
+            test_methods.operator_retry(req, request.user, request.POST.get("note", "")[:150])
+            messages.success(request, f"{req.reference}: the patient has been asked to measure again.")
         elif action == "complete":
             svc.complete(req, request.user)
             messages.success(request, f"{req.reference} completed - results sent to the patient.")

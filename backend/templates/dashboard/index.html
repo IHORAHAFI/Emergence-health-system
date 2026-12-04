@@ -77,6 +77,10 @@
   <span class="status-pill warning">{{ stats.review }} need review</span>
   <span class="status-pill danger">{{ stats.high }} critical or high</span>
   <span class="status-pill secondary">{{ stats.accepted }} accepted</span>
+  {% if tests_stage %}<a class="status-pill {% if tests_stage.review %}danger{% else %}secondary{% endif %}" href="{% url 'test_requests' %}">{{ tests_stage.review }} test result{{ tests_stage.review|pluralize }} to review</a>
+  <a class="status-pill secondary" href="{% url 'test_requests' %}">{{ tests_stage.waiting }} test{{ tests_stage.waiting|pluralize }} waiting for the patient</a>
+  <a class="status-pill secondary" href="{% url 'test_requests' %}">{{ tests_stage.measuring }} measuring</a>
+  {% if tests_stage.failed %}<a class="status-pill danger" href="{% url 'test_requests' %}">{{ tests_stage.failed }} failed measurement{{ tests_stage.failed|pluralize }}</a>{% endif %}{% endif %}
   <span class="status-pill danger">{{ stats.awaiting_decision }} need a decision</span>
   <span class="status-pill danger">{{ stats.awaiting_ambulance }} need an ambulance</span>
   {% if stats.delayed %}<span class="status-pill danger">{{ stats.delayed }} waiting over 15 min</span>{% endif %}
