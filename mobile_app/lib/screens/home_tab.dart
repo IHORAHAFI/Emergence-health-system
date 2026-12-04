@@ -11,7 +11,6 @@ import 'heart_rate_screen.dart';
 import 'home_monitoring_screen.dart';
 import 'temperature_screen.dart';
 import 'vital_signs_screen.dart';
-import 'speak_for_me_screen.dart';
 import 'voice_assistant_screen.dart';
 import 'diseases_screen.dart';
 import 'emergency_history_screen.dart';
@@ -70,13 +69,7 @@ class _HomeTabState extends State<HomeTab> {
         const SizedBox(height: 16),
         if (_active != null) _activeCard(_active!) else _sosButton(),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _bigAction(Icons.mic, 'Talk to assistant', AppColors.primary,
-              () => _open(const VoiceAssistantScreen()))),
-          const SizedBox(width: 12),
-          Expanded(child: _bigAction(Icons.touch_app, "I can't speak", const Color(0xFF7F56D9),
-              () => _open(const SpeakForMeScreen()))),
-        ]),
+        _bigAction(Icons.mic, 'Talk to assistant', AppColors.primary, () => _open(const VoiceAssistantScreen())),
         const SectionTitle('Latest vital signs'),
         if (_loading)
           const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))

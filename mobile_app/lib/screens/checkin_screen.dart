@@ -169,8 +169,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
           const SizedBox(height: 12),
           CommunicationBoard(
             question: _question,
-            onAnswer: (a) => _send(a.answer, symptoms: a.symptoms, pain: a.pain,
-                text: a.painArea != null ? 'pain area: ${a.painArea}' : ''),
+            onAnswer: (a) => _send(a.answer),
           ),
         ],
         const SizedBox(height: 12),

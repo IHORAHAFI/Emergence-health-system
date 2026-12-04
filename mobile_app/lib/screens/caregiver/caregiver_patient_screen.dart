@@ -109,11 +109,12 @@ class _CaregiverPatientScreenState extends State<CaregiverPatientScreen> {
     if (a == null) return;
     if (event != null) {
       await _run(() => ApiService.instance.post('/monitoring/events/${event['id']}/respond/', {
-            'answer': a.answer, 'symptoms': a.symptoms, if (a.pain != null) 'pain': a.pain, 'channel': 'caregiver',
+            'answer': a.answer, 'channel': 'caregiver',
           }), 'Answer sent');
     } else {
       await _run(() => ApiService.instance.post('/caregivers/patients/$_pid/report/',
-          {'symptoms': a.symptoms, 'text': a.pain != null ? 'pain ${a.pain}/10' : ''}), 'Report sent');
+          {'text': a.answer == 'ok' ? 'Caregiver says the patient is okay' : 'Caregiver says the patient is not okay'}),
+          'Report sent');
     }
   }
 

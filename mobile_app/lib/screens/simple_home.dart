@@ -4,7 +4,6 @@ import '../services/voice_service.dart';
 import '../theme.dart';
 import 'accessibility_settings_screen.dart';
 import 'emergency_request_screen.dart';
-import 'speak_for_me_screen.dart';
 import 'voice_assistant_screen.dart';
 
 /// Simple mode: four huge buttons, almost no text. Every button says what it does when touched
@@ -19,8 +18,6 @@ class SimpleHome extends StatelessWidget {
     final items = <(String, String, IconData, Color, VoidCallback)>[
       ('HELP', 'Get emergency help', Icons.emergency, AppColors.emergency, () => open(const EmergencyRequestScreen())),
       ('TALK', 'Talk to your medical assistant', Icons.mic, AppColors.primary, () => open(const VoiceAssistantScreen())),
-      ('SHOW', 'I cannot speak. Show symptom pictures', Icons.touch_app, const Color(0xFF7F56D9),
-          () => open(const SpeakForMeScreen())),
       ('TESTS', 'Medical tests and results', Icons.monitor_heart, AppColors.ok, () => onGo(2)),
     ];
     return Column(children: [

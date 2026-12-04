@@ -59,27 +59,18 @@ void main() {
     expect(p.language, 'fr');
   });
 
-  testWidgets('communication board: YES, HELP and symptom cards', (tester) async {
+  testWidgets('check-in board: only YES and NO, no HELP symptom screen', (tester) async {
     final answers = <BoardAnswer>[];
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
         child: CommunicationBoard(onAnswer: answers.add)))));
     await tester.tap(find.text('YES'));
     expect(answers.last.answer, 'ok');
-    await tester.tap(find.text('HELP'));
-    expect(answers.last.answer, 'help');
-    expect(answers.last.symptoms, contains('emergency_help'));
     await tester.tap(find.text('NO'));
     await tester.pump();
-    expect(find.text("I can't breathe properly"), findsOneWidget);
-    expect(find.bySemanticsLabel('I need emergency help'), findsOneWidget);  // screen-reader label present
-    for (final gone in ['I have pain', 'I feel dizzy', 'I feel weak', 'I have a fever', "I can't speak", "I can't move"]) {
-      expect(find.text(gone), findsNothing);                          // only emergency cards are offered
+    expect(answers.last.answer, 'not_ok');
+    for (final gone in ['HELP', 'Tap what is wrong', 'I have pain', "I can't breathe properly", 'I need emergency help']) {
+      expect(find.text(gone), findsNothing);
     }
-    await tester.tap(find.text("I can't breathe properly"));
-    await tester.pump();
-    await tester.ensureVisible(find.text('Send'));
-    await tester.tap(find.text('Send'));
-    expect(answers.last.answer, 'help');                              // severe symptom escalates
   });
 
   testWidgets('screen reader can activate the big buttons (TalkBack / VoiceOver double-tap)', (tester) async {
