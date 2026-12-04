@@ -43,7 +43,11 @@ def ingest(request):
     if not isinstance(msgs, list) or not 0 < len(msgs) <= MAX_BATCH:
         return Response({"detail": f"messages must be a list of 1..{MAX_BATCH} objects."}, status=400)
     port = str(request.data.get("port") or "")
-    return Response({"results": iot_ingest.ingest_batch(msgs, port)})
+    paired = []
+    if request.data.get("pair_code"):
+        from patient_monitoring import my_devices
+        paired = my_devices.complete_pairing(request.data.get("pair_code"), msgs)
+    return Response({"results": iot_ingest.ingest_batch(msgs, port), "paired": paired})
 
 
 @api_view(["POST"])
@@ -58,6 +62,65 @@ def connection(request):
     except iot_ingest.Rejected as e:
         return Response({"detail": str(e)}, status=400)
     return Response({"device": iot_ingest.device_dict(dev)})
+
+
+def _patient(request):
+    if request.user.role != "patient":
+        raise PermissionDenied("Only patients manage their own devices.")
+    return request.user
+
+
+def _bad(e):
+    return Response({"detail": str(e)}, status=400)
+
+
+@api_view(["GET"])
+def my_devices(request):
+    from patient_monitoring import my_devices as md
+    return Response(md.overview(_patient(request)))
+
+
+@api_view(["POST"])
+def bluetooth_register(request):
+    from patient_monitoring import my_devices as md
+    try:
+        dev = md.register_bluetooth(_patient(request), request.data.get("device") or request.data)
+    except md.DeviceError as e:
+        return _bad(e)
+    return Response({"id": dev.pk, "connected": True}, status=201)
+
+
+@api_view(["POST"])
+def bluetooth_set(request, pk):
+    from patient_monitoring import my_devices as md
+    if not isinstance(request.data.get("connected"), bool):
+        return _bad("connected must be true or false.")
+    try:
+        dev = md.set_bluetooth(_patient(request), pk, request.data["connected"])
+    except md.DeviceError as e:
+        return _bad(e)
+    return Response({"id": dev.pk, "connected": dev.connected})
+
+
+@api_view(["POST"])
+def usb_pair(request):
+    from patient_monitoring import my_devices as md
+    try:
+        dev, code = md.start_pairing(_patient(request), request.data.get("device_id"))
+    except md.DeviceError as e:
+        return _bad(e)
+    return Response({"device_id": dev.device_id, "code": code, "expires": dev.pairing_expires.isoformat(),
+                     "command": f"python manage.py run_arduino_bridge --pair {code}"}, status=201)
+
+
+@api_view(["DELETE"])
+def usb_unpair(request, device_id):
+    from patient_monitoring import my_devices as md
+    try:
+        md.unpair(_patient(request), device_id)
+    except md.DeviceError as e:
+        return _bad(e)
+    return Response(status=204)
 
 
 @api_view(["GET"])

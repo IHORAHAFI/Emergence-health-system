@@ -43,6 +43,8 @@ class MedicalDevice(models.Model):
     is_simulated = models.BooleanField(default=False)
     first_seen = models.DateTimeField(auto_now_add=True)
     last_seen = models.DateTimeField(auto_now=True)
+    connected = models.BooleanField(default=True, help_text="False after the patient disconnected it: readings refused")
+    disconnected_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["patient", "device_identifier"], name="unique_device_per_patient")]
@@ -669,6 +671,12 @@ class IoTDevice(models.Model):
     last_seen = models.DateTimeField(null=True, blank=True)
     sensor_state = models.JSONField(default=dict, blank=True, help_text="{sensor_type: last status}")
     created_at = models.DateTimeField(auto_now_add=True)
+    # patient pairing (my_devices.py): a 6-digit code that only the bridge next to the board can send back
+    paired_at = models.DateTimeField(null=True, blank=True)
+    pairing_patient = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="+")
+    pairing_code_hash = models.CharField(max_length=64, blank=True)
+    pairing_expires = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["device_id"]

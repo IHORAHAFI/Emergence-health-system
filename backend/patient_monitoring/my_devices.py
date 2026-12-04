@@ -1,0 +1,229 @@
+"""The patient's own devices: the patient connects and disconnects them; staff only watch the readings.
+
+Two kinds, both already used by the project:
+* Bluetooth health devices (MedicalDevice): connected from the patient's phone or browser. The device is registered
+  when the patient connects it; its readings go through proactive.record_home_reading (consent required).
+* USB sensor boards (IoTDevice, Arduino + serial bridge): the patient asks for a 6-digit pairing code and starts the
+  bridge on the computer the board is plugged into with `--pair CODE`. Only someone with the board and the bridge
+  can send that code, so a device is never linked to a patient by typing its name alone.
+
+"Connected" is never claimed without data: a device shows RECEIVING only when a reading arrived recently.
+Disconnecting stops new readings; readings already stored stay for the medical record and audit.
+"""
+import hashlib
+import hmac
+import secrets
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Count, Max
+from django.utils import timezone
+
+from . import services
+from .models import IoTDevice, MedicalDevice, SensorReading, VitalSignReading
+
+RECEIVING_WINDOW = timedelta(minutes=10)
+PAIRING_TTL = timedelta(minutes=10)
+VALUE_FIELDS = (("heart_rate_bpm", "Heart rate", "bpm"), ("temperature_c", "Temperature", "°C"),
+                ("spo2_pct", "SpO2", "%"), ("systolic_mmhg", "Blood pressure", "mmHg"),
+                ("respiratory_rate", "Breathing rate", "/min"))
+
+
+class DeviceError(ValueError):
+    pass
+
+
+def _hash(code):
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+def _values(r):
+    out = []
+    for f, label, unit in VALUE_FIELDS:
+        v = getattr(r, f)
+        if v is None:
+            continue
+        text = f"{v}/{r.diastolic_mmhg}" if f == "systolic_mmhg" else f"{v}"
+        out.append({"label": label, "value": text, "unit": unit})
+    return out
+
+
+def _source(r):
+    return {"bluetooth": "MEASURED", "manual": "MANUAL", "simulated": "SIMULATED"}.get(r.source, r.source.upper())
+
+
+def bluetooth_dict(dev, now):
+    last = dev.readings.order_by("-measured_at").first()
+    count = dev.readings.count()
+    if dev.is_simulated:  # virtual devices of the demo simulator: never presented as the patient's own hardware
+        state, label = "simulated", "Demonstration device (SIMULATED), not a device of yours"
+    elif not dev.connected:
+        state, label = "disconnected", "Disconnected by you"
+    elif last and now - last.received_at <= RECEIVING_WINDOW:
+        state, label = "receiving", "Receiving data"
+    elif last:
+        state, label = "idle", "No reading in the last 10 minutes"
+    else:
+        state, label = "waiting", "Connected - waiting for the first measurement"
+    return {"id": dev.pk, "kind": "bluetooth", "type": dev.get_kind_display(), "name": dev.name,
+            "identifier": dev.device_identifier[-8:], "connected": dev.connected, "state": state,
+            "state_display": label, "simulated": dev.is_simulated, "readings_sent": count,
+            "latest": {"values": _values(last), "at": last.measured_at.isoformat(), "source": _source(last)}
+            if last else None, "battery": None, "paired_at": dev.first_seen.isoformat()}
+
+
+def usb_dict(dev, now):
+    from . import iot_ingest
+    base = iot_ingest.device_dict(dev, now)
+    latest = {}
+    for r in dev.readings.filter(status="VALID").order_by("-measured_at")[:20]:
+        latest.setdefault(r.sensor_type, {"label": r.get_sensor_type_display(), "value": str(r.value), "unit": r.unit,
+                                          "at": r.measured_at.isoformat()})
+    errors = [k for k, v in (dev.sensor_state or {}).items() if v in ("SENSOR_ERROR", "INVALID")]
+    if base["online"]:
+        state, label = "receiving", "Receiving data"
+    elif dev.last_seen:
+        state, label = "idle", "Not sending now (board unplugged or bridge stopped)"
+    else:
+        state, label = "waiting", "Paired - waiting for data from the bridge"
+    return {"id": dev.pk, "kind": "usb", "type": "USB sensor board", "name": dev.name or dev.device_id,
+            "identifier": dev.device_id, "connected": True, "state": state, "state_display": label,
+            "simulated": dev.mode == IoTDevice.Mode.SIMULATED, "readings_sent": dev.readings.count(),
+            "latest": {"values": list(latest.values()), "at": max(v["at"] for v in latest.values()),
+                       "source": "SIMULATED" if dev.mode == IoTDevice.Mode.SIMULATED else "MEASURED"}
+            if latest else None, "errors": errors, "battery": None,
+            "paired_at": dev.paired_at.isoformat() if dev.paired_at else None}
+
+
+def overview(patient):
+    from .proactive import home_consent
+    now = timezone.now()
+    pending = IoTDevice.objects.filter(pairing_patient=patient, pairing_expires__gt=now).first()
+    history = VitalSignReading.objects.filter(patient=patient, emergency__isnull=True,
+                                              test_request__isnull=True).select_related("device")[:30]
+    return {
+        "consent": home_consent(patient) is not None,
+        "devices": [bluetooth_dict(d, now) for d in patient.medical_devices.exclude(kind="simulator").order_by("-last_seen")]
+        + [usb_dict(d, now) for d in IoTDevice.objects.filter(patient=patient)],
+        "pairing": {"device_id": pending.device_id, "expires": pending.pairing_expires.isoformat()} if pending else None,
+        "history": [{"at": r.measured_at.isoformat(), "values": _values(r), "source": _source(r),
+                     "device": r.device.name if r.device else "", "risk": r.risk} for r in history]
+        + [{"at": r.measured_at.isoformat(), "values": [{"label": r.get_sensor_type_display(), "value": str(r.value),
+                                                         "unit": r.unit}],
+            "source": "SIMULATED" if r.is_simulated else "MEASURED", "device": r.device.name or r.device.device_id,
+            "risk": ""} for r in SensorReading.objects.filter(patient=patient, status="VALID").select_related("device")[:30]],
+        "server_time": now.isoformat(),
+    }
+
+
+# ------------------------------------------------------------------ Bluetooth
+def register_bluetooth(patient, info):
+    """Called when the patient connects a device on the phone or in the browser (before readings are sent)."""
+    ident = str((info or {}).get("device_identifier") or "").strip()[:128]
+    if not ident:
+        raise DeviceError("The device did not report an identifier.")
+    kind = (info or {}).get("kind")
+    if kind not in MedicalDevice.Kind.values or kind == MedicalDevice.Kind.SIMULATOR:
+        raise DeviceError("This kind of device is not supported.")
+    dev, created = MedicalDevice.objects.update_or_create(
+        patient=patient, device_identifier=ident,
+        defaults={"kind": kind, "name": str(info.get("name") or "Unknown device")[:100],
+                  "manufacturer": str(info.get("manufacturer") or "")[:100], "is_simulated": False,
+                  "connected": True, "disconnected_at": None})
+    services.audit(patient, None, "device_connected", f"{dev.get_kind_display()} {dev.name}")
+    return dev
+
+
+def set_bluetooth(patient, pk, connected):
+    dev = MedicalDevice.objects.filter(patient=patient, pk=pk).first()
+    if dev is None:
+        raise DeviceError("Device not found.")
+    MedicalDevice.objects.filter(pk=dev.pk).update(connected=connected,
+                                                   disconnected_at=None if connected else timezone.now())
+    services.audit(patient, None, "device_reconnected" if connected else "device_disconnected", dev.name)
+    dev.refresh_from_db()
+    return dev
+
+
+# ------------------------------------------------------------------ USB boards
+def start_pairing(patient, device_id):
+    device_id = str(device_id or "").strip()
+    if not device_id or len(device_id) > 64:
+        raise DeviceError("Type the device ID printed on the board or shown by the bridge.")
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    with transaction.atomic():
+        dev, _ = IoTDevice.objects.select_for_update().get_or_create(
+            device_id=device_id, defaults={"name": device_id, "approved": False})
+        if dev.patient_id and dev.patient_id != patient.pk:
+            raise DeviceError("This device belongs to another account. Ask an administrator if it was moved to you.")
+        IoTDevice.objects.filter(pairing_patient=patient).exclude(pk=dev.pk).update(
+            pairing_patient=None, pairing_code_hash="", pairing_expires=None)
+        dev.pairing_patient, dev.pairing_code_hash = patient, _hash(code)
+        dev.pairing_expires = timezone.now() + PAIRING_TTL
+        dev.save(update_fields=["pairing_patient", "pairing_code_hash", "pairing_expires"])
+    services.audit(patient, None, "device_pairing_started", device_id)
+    return dev, code
+
+
+def complete_pairing(code, msgs):
+    """The bridge sent a pairing code with messages from one or more boards. Returns the device ids paired."""
+    code = str(code or "").strip()
+    if len(code) != 6 or not code.isdigit():
+        return []
+    paired, now = [], timezone.now()
+    for msg in msgs:
+        if not isinstance(msg, dict) or msg.get("type") not in ("hello", "heartbeat", "reading"):
+            continue
+        mode = msg.get("mode") if msg.get("type") != "reading" else msg.get("source")
+        with transaction.atomic():
+            dev = IoTDevice.objects.select_for_update().filter(
+                device_id=msg.get("device_id"), pairing_expires__gt=now, pairing_patient__isnull=False).first()
+            if dev is None or not hmac.compare_digest(dev.pairing_code_hash, _hash(code)):
+                continue
+            first = not dev.approved and dev.patient_id is None
+            dev.patient, dev.approved, dev.paired_at = dev.pairing_patient, True, now
+            if first and mode in IoTDevice.Mode.values:
+                dev.mode = mode  # a never-approved board declares REAL or SIMULATED once, at pairing
+            dev.pairing_patient, dev.pairing_code_hash, dev.pairing_expires = None, "", None
+            dev.save(update_fields=["patient", "approved", "paired_at", "mode", "pairing_patient",
+                                    "pairing_code_hash", "pairing_expires"])
+        services.audit(dev.patient, None, "device_paired", dev.device_id)
+        paired.append(dev.device_id)
+    return paired
+
+
+def unpair(patient, device_id):
+    n = IoTDevice.objects.filter(patient=patient, device_id=device_id).update(
+        patient=None, approved=False, connected=False, paired_at=None)
+    if not n:
+        raise DeviceError("Device not found.")
+    services.audit(patient, None, "device_unpaired", device_id)
+
+
+# ------------------------------------------------------------------ staff overview
+def staff_overview(user):
+    """Operators and admins: who has devices and whether data is arriving. No values of patients outside their
+    access: the existing role check is the same as for the vital-signs board."""
+    if not (user.is_superuser or getattr(user, "role", "") in ("operator", "admin")):
+        return None
+    now = timezone.now()
+    recent = now - RECEIVING_WINDOW
+    bt = MedicalDevice.objects.exclude(kind="simulator").select_related("patient").annotate(
+        n=Count("readings"), last=Max("readings__received_at"))
+    usb = IoTDevice.objects.filter(patient__isnull=False).select_related("patient")
+    rows = []
+    for d in bt:
+        rows.append({"patient": d.patient, "device": f"{d.get_kind_display()} {d.name}", "connected": d.connected,
+                     "receiving": bool(d.connected and d.last and d.last >= recent), "last": d.last, "readings": d.n,
+                     "simulated": d.is_simulated, "error": False})
+    for d in usb:
+        last = d.readings.aggregate(m=Max("received_at"))["m"]
+        rows.append({"patient": d.patient, "device": f"USB board {d.device_id}", "connected": True,
+                     "receiving": bool(last and last >= recent), "last": last, "readings": d.readings.count(),
+                     "simulated": d.mode == IoTDevice.Mode.SIMULATED,
+                     "error": any(v in ("SENSOR_ERROR", "INVALID") for v in (d.sensor_state or {}).values())})
+    rows.sort(key=lambda r: (r["last"] is None, -(r["last"].timestamp() if r["last"] else 0)))
+    return {"rows": rows[:50],
+            "patients": len({r["patient"].pk for r in rows if r["connected"]}),
+            "connected": sum(r["connected"] for r in rows), "disconnected": sum(not r["connected"] for r in rows),
+            "receiving": sum(r["receiving"] for r in rows), "errors": sum(r["error"] for r in rows)}

@@ -45,7 +45,11 @@ cd F:\kaggle\AI_Medical_Emergency_System\backend
 
 Open http://127.0.0.1:8000/dashboard/ as an operator. The **IoT devices (Arduino)** panel updates by itself.
 
-The first time a new `device_id` connects, it shows as **PENDING APPROVAL**. Approve it at `/admin/` > IoT devices (Arduino): tick *approved* and set *mode* to `SIMULATED`. `ARDUINO_DEVICE_01` is already approved.
+**The patient pairs the board:** on the website, *My devices* > *USB sensor board*, type the board's device ID and press *Get pairing code*. Then start the bridge on the computer the board is plugged into with that code:
+
+    python manage.py run_arduino_bridge --pair 123456
+
+The board is linked to that patient and approved as soon as it sends data with the code (valid 10 minutes, once). A board that never sent data before declares REAL or SIMULATED at that moment. Without pairing, a new `device_id` is only recorded as pending and its readings are refused. Administrators can still manage boards in `/admin/`.
 
 ## Managing the bridge (in another window)
 
@@ -68,7 +72,7 @@ You can set the defaults in `backend\.env`: `ARDUINO_PORT=COM3` (or `auto`), `AR
 
 ## Showing readings to a patient
 
-Readings are linked to a patient **only** when an administrator sets *patient* on the device in admin. They then appear in the mobile app under **Results > IoT sensors** for that patient only.
+Readings are linked to a patient **only** after that patient paired the board (or an administrator set *patient* in admin). They then appear in the mobile app under **Results > IoT sensors** for that patient only.
 
 ## With a real board later
 

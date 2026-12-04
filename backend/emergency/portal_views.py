@@ -102,6 +102,12 @@ def patient_home(request):
 
 
 @role_required("patient")
+def my_devices(request):
+    from patient_monitoring.proactive import HOME_CONSENT_TEXT
+    return render(request, "portal/devices.html", {"consent_text": HOME_CONSENT_TEXT})
+
+
+@role_required("patient")
 def request_emergency(request):
     existing = services.find_duplicate(request.user)
     if existing and request.method == "GET":

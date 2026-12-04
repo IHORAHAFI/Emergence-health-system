@@ -25,7 +25,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import clinical, services
-from .models import AssistantPreferences, MonitoringConsent, MonitoringEvent, VitalSignReading
+from .models import MedicalDevice, AssistantPreferences, MonitoringConsent, MonitoringEvent, VitalSignReading
 
 log = logging.getLogger(__name__)
 E = MonitoringEvent
@@ -148,6 +148,10 @@ def record_home_reading(patient, data, source, device_info=None, entered_by=None
         raise services.ReadingRejected("Home monitoring is not switched on. Give consent in the app first.")
     if source == "bluetooth" and not device_info:
         raise services.ReadingRejected("Bluetooth readings must include the device identification.")
+    if source == "bluetooth" and MedicalDevice.objects.filter(
+            patient=patient, device_identifier=str(device_info.get("device_identifier") or "")[:128],
+            connected=False).exists():
+        raise services.ReadingRejected("You disconnected this device. Connect it again to send readings.")
     fields = ("temperature_c", "heart_rate_bpm", "spo2_pct", "systolic_mmhg", "diastolic_mmhg", "respiratory_rate")
     values = {k: data.get(k) for k in fields if data.get(k) not in (None, "")}
     if not values:

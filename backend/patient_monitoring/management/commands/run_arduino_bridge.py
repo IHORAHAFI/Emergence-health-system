@@ -33,6 +33,7 @@ class Command(BaseCommand):
         p.add_argument("--command", help="Text command for the Arduino, e.g. \"SCENARIO HYPOXIA\"")
         p.add_argument("--seconds", type=float, help="Run for N seconds then exit (testing)")
         p.add_argument("--verbose", action="store_true")
+        p.add_argument("--pair", help="6-digit pairing code from the patient's Devices page")
 
     def handle(self, *a, **o):
         rdir = sb.runtime_dir(settings.BASE_DIR)
@@ -77,7 +78,7 @@ class Command(BaseCommand):
             raise CommandError(str(e))
         sb.setup_logging(rdir, o["verbose"])
         try:
-            sb.Bridge(o["port"], o["baud"], o["backend"], token, rdir, once_seconds=o["seconds"]).run()
+            sb.Bridge(o["port"], o["baud"], o["backend"], token, rdir, once_seconds=o["seconds"], pair_code=o["pair"]).run()
         finally:
             sb.release_lock(rdir)
 

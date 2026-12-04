@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}My devices{% endblock %}
+{% block page_title %}My devices{% endblock %}
+{% block content %}
+<div class="em-page">
+<p>Connect your own health devices. Their readings are saved and checked automatically, and the emergency team can see them. You decide which devices are connected, and you can stop at any time.</p>
+
+<section class="card mb-3" aria-labelledby="t-consent"><div class="card-body p-3">
+  <h2 class="h5" id="t-consent">Sharing your readings</h2>
+  <p id="dev-consent-state" role="status">Loading...</p>
+  <p class="text-muted mb-2">{{ consent_text }}</p>
+  <button type="button" class="btn btn-primary" id="dev-consent-on">Share my readings</button>
+  <button type="button" class="btn btn-outline-danger d-none" id="dev-consent-off">Stop sharing</button>
+  <div id="dev-consent-msg" class="mt-2" role="alert"></div>
+</div></section>
+
+<section class="card mb-3" aria-labelledby="t-list"><div class="card-body p-3">
+  <h2 class="h5" id="t-list">My devices</h2>
+  <ul id="dev-list" class="list-unstyled mb-0"><li>Loading...</li></ul>
+  <div id="dev-msg" class="mt-2" role="alert"></div>
+</div></section>
+
+<section class="card mb-3" aria-labelledby="t-add"><div class="card-body p-3">
+  <h2 class="h5" id="t-add">Connect a device</h2>
+  <h3 class="h6 mt-3">Bluetooth device (thermometer, pulse oximeter, blood pressure or heart-rate sensor)</h3>
+  <p class="mb-2">Turn the device on and keep it close. Works in Chrome or Edge on a computer or Android phone.</p>
+  <label class="form-label" for="dev-kind">Type of device</label>
+  <select id="dev-kind" class="form-select mb-2" style="max-width:420px">
+    <option value="heart_rate">Heart-rate sensor</option><option value="thermometer">Thermometer</option>
+    <option value="pulse_oximeter">Pulse oximeter (SpO2)</option><option value="blood_pressure">Blood pressure monitor</option>
+  </select>
+  <button type="button" class="btn btn-primary" id="dev-ble"><i class="bi bi-bluetooth" aria-hidden="true"></i> Search and connect</button>
+  <div id="dev-ble-state" class="mt-2 fw-semibold" role="status"></div>
+  <p class="mt-1 mb-0" id="dev-queue" role="status"></p>
+
+  <h3 class="h6 mt-4">USB sensor board (Arduino)</h3>
+  <form id="dev-pair" class="d-flex flex-wrap gap-2 align-items-end">
+    <div><label class="form-label" for="dev-usb-id">Device ID</label>
+      <input id="dev-usb-id" class="form-control" maxlength="64" required placeholder="for example ARDUINO_DEVICE_01" aria-describedby="dev-usb-help"></div>
+    <button class="btn btn-primary">Get pairing code</button>
+  </form>
+  <p id="dev-usb-help" class="text-muted mt-1">The ID is shown by the board when it starts. The code proves the board is with you.</p>
+  <div id="dev-pair-out" role="status"></div>
+</div></section>
+
+<section class="card mb-3" aria-labelledby="t-hist"><div class="card-body p-3">
+  <h2 class="h5" id="t-hist">My recent readings</h2>
+  <p class="text-muted">MEASURED = from your device · SIMULATED = demonstration data, not your body · MANUAL = typed in.</p>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <caption class="visually-hidden">Newest first</caption>
+    <thead><tr><th scope="col">Time</th><th scope="col">Reading</th><th scope="col">Device</th><th scope="col">Source</th></tr></thead>
+    <tbody id="dev-hist"><tr><td colspan="4">Loading...</td></tr></tbody></table></div>
+</div></section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/ble-health.js' %}"></script>
+<script src="{% static 'js/my-devices.js' %}"></script>
+{% endblock %}

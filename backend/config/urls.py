@@ -41,6 +41,7 @@ urlpatterns = [
     path("patient/", portal.patient_home, name="patient_home"),
     path("patient/emergency/new/", portal.request_emergency, name="request_emergency"),
     path("patient/request-contact/", portal.request_contact, name="request_contact"),
+    path("patient/devices/", portal.my_devices, name="my_devices"),
     path("emergency/<str:ref>/track/", portal.track, name="track"),
     path("emergency/<str:ref>/track.json", portal.track_json, name="track_json"),
     path("emergency/<str:ref>/location/", portal.update_location, name="update_location"),

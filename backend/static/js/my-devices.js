@@ -1,0 +1,123 @@
+// Patient "My devices" page. Everything shown comes from /api/devices/; a device is only called "Receiving data"
+// when the server really received a reading recently.
+(function () {
+  const $ = id => document.getElementById(id), E = App.esc;
+  const QKEY = 'pending-device-readings';
+  const t = s => new Date(s).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  let data = null, ble = null;
+
+  async function api(path, method = 'GET', body) {
+    const r = await fetch('/api/' + path, {method, credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': App.csrf()}, body: body ? JSON.stringify(body) : undefined});
+    const d = r.status === 204 ? {} : await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error([].concat(d.detail || Object.values(d)[0] || 'Something went wrong.').join(' ')), {status: r.status});
+    return d;
+  }
+  const say = (id, text, ok) => { $(id).innerHTML = text ? `<div class="alert alert-${ok ? 'success' : 'danger'} py-2 mb-0">${E(text)}</div>` : ''; };
+
+  function render() {
+    $('dev-consent-state').textContent = data.consent ? 'You are sharing readings from your devices.' : 'Sharing is off. Readings are not sent until you switch it on.';
+    $('dev-consent-on').classList.toggle('d-none', data.consent);
+    $('dev-consent-off').classList.toggle('d-none', !data.consent);
+    const own = data.devices.filter(d => d.state !== 'simulated'), demo = data.devices.filter(d => d.state === 'simulated');
+    const card = d => {
+      const vals = d.latest ? d.latest.values.map(v => `${E(v.label)} <b>${E(v.value)}</b> ${E(v.unit)}`).join(' · ') : 'No reading yet';
+      const btn = d.state === 'simulated' ? '' : d.kind === 'usb' ? `<button class="btn btn-sm btn-outline-danger" data-unpair="${E(d.identifier)}">Remove ${E(d.name)}</button>`
+        : d.connected ? `<button class="btn btn-sm btn-outline-danger" data-bt="${d.id}" data-on="0">Disconnect ${E(d.name)}</button>`
+        : `<button class="btn btn-sm btn-outline-primary" data-bt="${d.id}" data-on="1">Reconnect ${E(d.name)}</button>`;
+      return `<li class="border rounded p-3 mb-2"><div class="d-flex flex-wrap justify-content-between gap-2"><div>
+        <b>${E(d.type)}</b> ${d.simulated ? '<span class="badge badge-sim">SIMULATED</span>' : ''}<br>Device: ${E(d.name)} (${E(d.identifier)})</div>${btn}</div>
+        <div class="mt-1"><span class="badge text-bg-${d.state === 'receiving' ? 'success' : d.state === 'disconnected' ? 'secondary' : 'warning'}">${E(d.state_display)}</span></div>
+        <div class="mt-1">${vals}${d.latest ? ` · ${E(d.latest.source)} · last reading ${t(d.latest.at)}` : ''}</div>
+        <div class="text-muted">${d.readings_sent} reading${d.readings_sent === 1 ? '' : 's'} sent${d.battery != null ? ` · battery ${d.battery}%` : ''}${d.errors && d.errors.length ? ` · <span class="text-danger">sensor problem: ${d.errors.map(E).join(', ')}</span>` : ''}</div></li>`;
+    };
+    $('dev-list').innerHTML = (own.map(card).join('') || '<li>No devices yet. Connect one below.</li>')
+      + (demo.length ? `<li><details class="mt-2"><summary>Demonstration devices (${demo.length}, SIMULATED)</summary><ul class="list-unstyled mt-2">${demo.map(card).join('')}</ul></details></li>` : '');
+    $('dev-hist').innerHTML = data.history.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40).map(r =>
+      `<tr><td>${t(r.at)}</td><td>${r.values.map(v => `${E(v.label)} ${E(v.value)} ${E(v.unit)}`).join(', ')}</td><td>${E(r.device)}</td><td>${E(r.source)}</td></tr>`).join('')
+      || '<tr><td colspan="4">No readings yet.</td></tr>';
+    if (data.pairing && !$('dev-pair-out').dataset.code) $('dev-pair-out').innerHTML = `<p class="mt-2">Waiting for board ${E(data.pairing.device_id)} to pair (code valid until ${t(data.pairing.expires)}).</p>`;
+    queueNote();
+  }
+  async function refresh() { data = await api('devices/'); render(); }
+
+  // ------------------------------------------------ consent
+  $('dev-consent-on').onclick = async () => { try { await api('home-monitoring/consent/', 'POST'); say('dev-consent-msg', 'Sharing is on.', true); await refresh(); } catch (e) { say('dev-consent-msg', e.message); } };
+  $('dev-consent-off').onclick = async () => {
+    if (!confirm('Stop sharing readings? Readings already saved stay in your medical record.')) return;
+    try { await api('home-monitoring/consent/', 'DELETE'); say('dev-consent-msg', 'Sharing stopped. New readings will not be sent.', true); await refresh(); } catch (e) { say('dev-consent-msg', e.message); }
+  };
+
+  // ------------------------------------------------ device list buttons
+  $('dev-list').onclick = async ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.unpair) {
+        if (!confirm('Remove this board from your account? Its saved readings stay.')) { b.disabled = false; return; }
+        await api(`devices/usb/${encodeURIComponent(b.dataset.unpair)}/`, 'DELETE'); say('dev-msg', 'Board removed.', true);
+      } else {
+        await api(`devices/bluetooth/${b.dataset.bt}/`, 'POST', {connected: b.dataset.on === '1'});
+        say('dev-msg', b.dataset.on === '1' ? 'Device allowed again. Connect it below to send readings.' : 'Device disconnected. It cannot send readings now.', true);
+        if (b.dataset.on === '0' && ble) { ble.disconnect(); ble = null; }
+      }
+      await refresh();
+    } catch (e) { say('dev-msg', e.message); b.disabled = false; }
+  };
+
+  // ------------------------------------------------ Bluetooth: connect, register, send every reading
+  const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; } };
+  const saveQueue = q => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (e) { /* private mode */ } };
+  function queueNote() { const n = queue().length; $('dev-queue').textContent = n ? `${n} reading${n === 1 ? '' : 's'} waiting to be sent (no connection).` : ''; }
+  async function send(item) {
+    try { await api('home-monitoring/readings/', 'POST', item); return 'sent'; }
+    catch (e) { return e.status ? 'refused:' + e.message : 'offline'; }  // no status = network problem: keep it
+  }
+  async function flush() {
+    const q = queue(), left = [];
+    for (const item of q) if ((await send(item)) === 'offline') left.push(item);
+    saveQueue(left); queueNote();
+    if (q.length !== left.length) refresh().catch(() => {});
+  }
+  $('dev-ble').onclick = async () => {
+    const kind = $('dev-kind').value, state = $('dev-ble-state');
+    const c = await BleHealth.check();
+    if (!c.ok) { state.textContent = c.message; return; }
+    if (data && !data.consent) { state.textContent = 'Switch on "Share my readings" first.'; return; }
+    try {
+      if (ble) ble.disconnect();
+      ble = await BleHealth.connect(kind, {
+        onStatus: async (s, device, extra) => {
+          if (s === 'connected') {
+            try {
+              await api('devices/bluetooth/', 'POST', {device: {device_identifier: device.id, kind, name: device.name || BleHealth.PROFILES[kind].label}});
+              state.textContent = `Connected to ${device.name || 'the device'}${extra && extra.battery != null ? ` (battery ${extra.battery}%)` : ''}. Take a measurement.`;
+              refresh().catch(() => {});
+            } catch (e) { state.textContent = 'Could not register the device: ' + e.message; }
+          } else state.textContent = {connecting: 'Connecting...', reconnecting: 'Connection lost, trying again...', disconnected: 'The device disconnected.', closed: 'Disconnected.'}[s] || s;
+        },
+        onReading: async (values, device) => {
+          const item = {...values, measured_at: new Date().toISOString(), device: {device_identifier: device.id, kind, name: device.name || BleHealth.PROFILES[kind].label}};
+          const r = await send(item);
+          if (r === 'offline') { saveQueue([...queue(), item]); queueNote(); state.textContent = 'No connection: the reading is kept and will be sent later.'; }
+          else if (r.startsWith('refused:')) state.textContent = 'Reading not saved: ' + r.slice(8);
+          else { state.textContent = 'Reading sent.'; refresh().catch(() => {}); }
+        }});
+    } catch (e) { state.textContent = e.name === 'NotFoundError' ? 'No device was chosen.' : 'Could not connect: ' + e.message; }
+  };
+
+  // ------------------------------------------------ USB board pairing
+  $('dev-pair').onsubmit = async ev => {
+    ev.preventDefault();
+    try {
+      const d = await api('devices/usb/pair/', 'POST', {device_id: $('dev-usb-id').value});
+      $('dev-pair-out').dataset.code = '1';
+      $('dev-pair-out').innerHTML = `<div class="alert alert-info mt-2 mb-0"><p class="mb-1">Your pairing code: <b class="fs-4" style="letter-spacing:.2em">${E(d.code)}</b> (valid 10 minutes)</p>
+        <p class="mb-1">On the computer the board is plugged into, run:</p><code>${E(d.command)}</code>
+        <p class="mb-0 mt-1">The board appears in "My devices" as soon as it sends data.</p></div>`;
+    } catch (e) { $('dev-pair-out').innerHTML = `<div class="alert alert-danger mt-2 mb-0">${E(e.message)}</div>`; }
+  };
+
+  window.addEventListener('online', flush);
+  App.live(async () => { await refresh(); if (navigator.onLine && queue().length) flush(); }, {interval: 10000, slowInterval: 20000});
+})();

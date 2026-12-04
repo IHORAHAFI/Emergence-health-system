@@ -121,6 +121,12 @@ def home_reading(request):
     ser.is_valid(raise_exception=True)
     data = dict(ser.validated_data)
     device = data.pop("device")
+    from patient_monitoring.models import VitalSignReading
+    if data.get("measured_at") and device and device.get("device_identifier"):
+        dup = VitalSignReading.objects.filter(patient=u, measured_at=data["measured_at"],
+                                              device__device_identifier=str(device["device_identifier"])[:128]).first()
+        if dup:
+            return Response({"reading": dup.as_dict(), "event": None, "duplicate": True})
     try:
         r, ev = proactive.record_home_reading(u, data, "bluetooth", device, entered_by=u)
     except services.ReadingRejected as e:

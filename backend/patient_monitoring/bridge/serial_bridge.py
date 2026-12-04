@@ -116,13 +116,14 @@ def release_lock(rdir):
 
 # ------------------------------------------------------------------ the bridge
 class Bridge:
-    def __init__(self, port, baud, backend, token, rdir, reconnect_max=30.0, once_seconds=None):
+    def __init__(self, port, baud, backend, token, rdir, reconnect_max=30.0, once_seconds=None, pair_code=None):
         self.port, self.baud = port, baud
         self.url = backend.rstrip("/")
         self.token = token
         self.rdir = rdir
         self.reconnect_max = reconnect_max
         self.once_seconds = once_seconds  # for tests: stop after this many seconds
+        self.pair_code = pair_code        # 6-digit code from the patient's Devices page, sent until accepted
         # HTTP runs in a sender thread so a slow backend never stops the serial port being read
         self.http = requests.Session()
         self.http.headers["X-Bridge-Token"] = token
@@ -208,8 +209,10 @@ class Bridge:
     def post(self, msgs):
         """Send a batch. False (and the batch spooled) when Django is unreachable."""
         try:
-            r = self.http.post(f"{self.url}/api/iot/ingest/", json={"port": self.port, "messages": msgs},
-                               timeout=HTTP_TIMEOUT_S)
+            body = {"port": self.port, "messages": msgs}
+            if self.pair_code:
+                body["pair_code"] = self.pair_code
+            r = self.http.post(f"{self.url}/api/iot/ingest/", json=body, timeout=HTTP_TIMEOUT_S)
         except requests.RequestException as e:
             self.mark_backend(False, f"{type(e).__name__}")
             self.spool(msgs)
@@ -228,6 +231,9 @@ class Bridge:
             self.reject(msgs, f"HTTP {r.status_code}")
             return True
         self.mark_backend(True)
+        if r.json().get("paired"):
+            log.info("Paired with the patient's account: %s", ", ".join(r.json()["paired"]))
+            self.pair_code = None
         for m, res in zip(msgs, r.json().get("results", [])):
             outcome = res.get("result")
             self.stats[outcome] += 1

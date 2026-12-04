@@ -120,6 +120,7 @@ def dashboard(request):
         "attention": attention, "activity": activity,
         "vital_alerts": vital_alerts[:6], "vital_alert_count": vital_alerts.count(),
         **(_test_overview() if _is_dispatcher(u) else {}),
+        "devices": __import__("patient_monitoring.my_devices", fromlist=["x"]).staff_overview(u),
     })
 
 

@@ -1,0 +1,26 @@
+{# Devices connected by patients (patients pair them; staff only watch). Data: my_devices.staff_overview. #}
+{% if devices %}
+<section class="card mb-3" aria-labelledby="pd-title" id="dash-devices" data-refresh>
+  <div class="card-header"><h2 class="h6 mb-0" id="pd-title"><i class="bi bi-cpu" aria-hidden="true"></i> Patient devices</h2></div>
+  <div class="card-body p-3">
+    <ul class="list-inline mb-2">
+      <li class="list-inline-item status-pill secondary">{{ devices.patients }} patient{{ devices.patients|pluralize }} with devices</li>
+      <li class="list-inline-item status-pill secondary">{{ devices.connected }} connected</li>
+      <li class="list-inline-item status-pill {% if devices.receiving %}success{% else %}secondary{% endif %}">{{ devices.receiving }} sending now</li>
+      <li class="list-inline-item status-pill secondary">{{ devices.disconnected }} disconnected by the patient</li>
+      {% if devices.errors %}<li class="list-inline-item status-pill danger">{{ devices.errors }} with sensor errors</li>{% endif %}
+    </ul>
+    <p class="small text-muted mb-2">Patients connect and remove their own devices. No reading for a while does not mean the patient is well.</p>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th scope="col">Patient</th><th scope="col">Device</th><th scope="col">Status</th><th scope="col">Last reading</th><th scope="col">Readings</th></tr></thead>
+      <tbody>{% for r in devices.rows %}<tr>
+        <td><a href="{% url 'patient_detail' r.patient.pk %}">{{ r.patient.get_full_name|default:r.patient.username }}</a> <span class="text-muted">P-{{ r.patient.pk|stringformat:"05d" }}</span></td>
+        <td>{{ r.device }}{% if r.simulated %} <span class="badge badge-sim">SIMULATED</span>{% endif %}</td>
+        <td>{% if not r.connected %}<span class="badge text-bg-secondary">Disconnected</span>{% elif r.error %}<span class="badge text-bg-danger">Sensor error</span>{% elif r.receiving %}<span class="badge text-bg-success">Sending now</span>{% else %}<span class="badge text-bg-warning">No recent reading</span>{% endif %}</td>
+        <td>{% if r.last %}<time datetime="{{ r.last|date:'c' }}">{{ r.last|date:"d M H:i" }}</time>{% else %}Never{% endif %}</td>
+        <td>{{ r.readings }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-muted">No patient has connected a device yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</section>
+{% endif %}

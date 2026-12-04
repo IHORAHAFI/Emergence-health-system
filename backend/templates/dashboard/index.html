@@ -138,6 +138,7 @@
 </div>
 
 {# ---------------- patient measurements (live, not part of the 30 s page refresh) ---------------- #}
+{% include "dashboard/_patient_devices.html" %}
 {% include "dashboard/_measurements.html" %}
 {% if user.is_superuser or user.role == "operator" or user.role == "admin" %}{% include "dashboard/_vital_signs.html" %}{% include "dashboard/_iot.html" %}{% endif %}
 
