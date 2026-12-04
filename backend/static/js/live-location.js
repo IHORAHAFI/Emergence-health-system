@@ -25,8 +25,8 @@
     const bits = [];
     if (s.age_seconds != null && s.state !== 'unavailable') bits.push(age(s.age_seconds));
     if (s.accuracy_m != null) bits.push(`±${Math.round(s.accuracy_m)} m`);
-    return `<span class="badge ${cls}">${E(s.label)}</span>` + (bits.length ? ` <span class="small text-muted">${E(bits.join(' · '))}</span>` : '')
-      + (s.note ? `<div class="small ${s.state === 'unavailable' ? 'text-danger' : 'text-warning'}">${E(s.note)}</div>` : '');
+    return `<span class="badge ${cls}">${E(s.label)}</span>` + (bits.length ? ` <span class="text-muted">${E(bits.join(' · '))}</span>` : '')
+      + (s.note ? `<div class="${s.state === 'unavailable' ? 'text-danger' : 'text-warning'}">${E(s.note)}</div>` : '');
   };
 
   // marker colour by location state (live = solid red, last known = amber, manual = blue)

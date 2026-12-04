@@ -254,3 +254,27 @@ main p a:not(.btn), main li a:not(.btn):not(.nav-link):not(.list-group-item), .a
 .measure-toast .bi { font-size: 1.4rem; color: #d92d20; }
 @media (prefers-reduced-motion: reduce) { .measure-new { animation: none; } }
 .prio-undetermined { background: #667085; color: #fff; }
+
+/* ---------- emergency details page: accessibility (larger text, 44 px targets, focus, no colour-only state) ---------- */
+.em-page { font-size: 1rem; line-height: 1.55; }
+.em-page .small, .em-page small { font-size: .95rem; }
+.em-page .btn, .em-page .form-control, .em-page .form-select { min-height: 44px; }
+.em-page .btn-sm { padding: .45rem .8rem; font-size: .95rem; }
+.em-page input[type=radio], .em-page input[type=checkbox] { width: 1.25rem; height: 1.25rem; vertical-align: -.25rem; margin-right: .35rem; }
+.em-page a:not(.btn) { text-decoration: underline; text-underline-offset: .15em; }
+.em-page summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .4rem; font-weight: 600; }
+.em-page .card-header { font-size: 1rem; font-weight: 700; }
+.em-toc { display: flex; flex-wrap: wrap; gap: .4rem; }
+.em-toc a { display: inline-flex; align-items: center; min-height: 44px; padding: .3rem .8rem; border: 1px solid var(--bs-border-color); border-radius: 999px; text-decoration: none !important; }
+.em-stat { border: 1px solid var(--bs-border-color); border-radius: 10px; padding: .55rem .7rem; }
+.em-stat dt { font-size: .85rem; font-weight: 600; color: var(--bs-secondary-color); }
+.em-stat dd { margin: 0; font-weight: 700; }
+.em-todo { border-left: 4px solid #f79009; padding: .5rem .75rem; border-radius: 6px; background: rgba(247, 144, 9, .1); }
+.em-scroll { max-height: 340px; overflow-y: auto; }
+.em-msg { border: 1px solid var(--bs-border-color); border-radius: 10px; padding: .55rem .7rem; margin-bottom: .4rem; }
+.em-msg-staff { margin-left: 1.5rem; }
+.em-choice { cursor: pointer; }
+.em-disabled { opacity: .7; cursor: not-allowed; text-decoration: line-through; }
+.em-legend { font-size: .95rem; }
+@media (max-width: 575.98px) { .em-msg-staff { margin-left: .5rem; } .em-stat dd { font-size: .95rem; } }
+@media (forced-colors: active) { .em-stat, .em-msg, .em-todo { border: 1px solid CanvasText; } }

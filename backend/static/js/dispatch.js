@@ -29,7 +29,8 @@
         [dest, 'Patient location or destination', 'write where the ambulance should go']];
       const missing = checks.find(c => !c[0]);
       $('dsp-unsaved').classList.toggle('d-none', !dirty);
-      $('dsp-check').innerHTML = checks.map(c => `<li class="${c[0] ? 'text-success' : 'text-danger'}"><i class="bi ${c[0] ? 'bi-check-circle-fill' : 'bi-x-circle-fill'}" aria-hidden="true"></i> ${E(c[0] ? c[1] : 'Missing: ' + c[2])}</li>`).join('');
+      const list = checks.map(c => `<li class="${c[0] ? 'text-success' : 'text-danger'}"><i class="bi ${c[0] ? 'bi-check-circle-fill' : 'bi-x-circle-fill'}" aria-hidden="true"></i> ${E(c[0] ? 'Done: ' + c[1] : 'Missing: ' + c[2])}</li>`).join('');
+      if ($('dsp-check')._h !== list) { $('dsp-check').innerHTML = list; $('dsp-check')._h = list; }
       if (busy) [s, ok] = ['DISPATCHING...', false];
       else if (st.assignment && !replacing) [s, ok] = [(st.authorization ? 'DISPATCHED: ' : 'ALREADY ASSIGNED: ') + st.assignment.ambulance, false];
       else if (missing) [s, ok] = ['DISABLED: ' + missing[2], false];
@@ -60,12 +61,15 @@
       const open = ['pending', 'assigned'].includes(d.status);
       $('dsp-send').classList.toggle('d-none', !open); $('dsp-assess').classList.toggle('d-none', !open);
       $('dsp-replace-box').classList.toggle('d-none', !d.assignment);
-      $('dsp-list').innerHTML = d.ambulances.map(x => `<label class="d-block border rounded p-2 mb-1 small ${x.eligible ? '' : 'opacity-50'}">
-        <input type="radio" name="dsp-amb" value="${x.id}" ${x.eligible ? '' : 'disabled'} ${x.id === chosen ? 'checked' : ''}>
+      const rows = d.ambulances.map(x => `<label class="d-block border rounded p-2 mb-1 em-choice ${x.eligible ? '' : 'em-disabled'}">
+        <input type="radio" name="dsp-amb" value="${x.id}" ${x.eligible ? '' : 'disabled'} ${x.id === chosen ? 'checked' : ''}>${x.eligible ? '' : ' <span class="visually-hidden">Not available:</span>'}
         <b>${E(x.plate)}</b> ${E(x.type)} · ${E(x.status_display)}${x.distance_km != null ? ` · ${x.distance_km} km in a straight line` : ''}
         ${x.position_simulated ? '<span class="badge badge-sim">SIMULATED POSITION</span>' : ''}
         <br><span class="text-muted">${E(x.hospital || 'No base hospital')} · Driver: ${E(x.driver || 'not recorded')}</span>
-        ${x.recommended ? `<br><span class="text-success">Recommended: ${E(x.why)}</span>` : ''}</label>`).join('') || '<span class="small text-muted">No ambulances.</span>';
+        ${x.recommended ? `<br><span class="text-success">Recommended: ${E(x.why)}</span>` : ''}</label>`).join('') || '<span class="text-muted">No ambulances.</span>';
+      const focused = document.activeElement && document.activeElement.name === 'dsp-amb';
+      if ($('dsp-list')._h !== rows) { $('dsp-list').innerHTML = rows; $('dsp-list')._h = rows; }  // do not rebuild under the keyboard focus
+      if (focused) { const c = $('dsp-list').querySelector('input:checked'); if (c) c.focus(); }
       $('dsp-list').querySelectorAll('input').forEach(i => i.onchange = () => { chosen = +i.value; key = null; closeConfirm(); button(); });
       button();
     }
@@ -94,7 +98,7 @@
         .map(r => `<div><b>${r[0]}:</b> ${E(r[1])}</div>`).join('');
       $('dsp-confirm').classList.remove('d-none'); $('dsp-confirm').focus();
     };
-    $('dsp-no').onclick = closeConfirm;
+    $('dsp-no').onclick = () => { closeConfirm(); $('dsp-btn').focus(); };
     $('dsp-yes').onclick = async () => {
       if (busy) return;
       busy = true; $('dsp-yes').disabled = true; button(); msg('');
@@ -102,10 +106,12 @@
         const d = await call('send-ambulance/', {ambulance: chosen, reason: st.assessment.reason, request_key: key, confirmed: true,
           location_note: $('dsp-note').value, hospital: $('dsp-hospital').value || null, replace: $('dsp-replace').checked});
         busy = false; key = null; closeConfirm(); $('dsp-replace').checked = false; render(d);
+        $('dsp-done').focus();  // keyboard and screen-reader users land on the result
       } catch (e) {  // no clear answer: keep the key, so trying again cannot send a second ambulance
         busy = false; closeConfirm();
         if (e.answered) key = null;
         msg('FAILED: ' + (e.answered ? e.message : 'no clear answer from the server. It may have been saved; you can safely try again.'), 'danger');
+        $('dsp-btn').focus();
         refresh().catch(() => {});
       } finally { $('dsp-yes').disabled = false; }
     };

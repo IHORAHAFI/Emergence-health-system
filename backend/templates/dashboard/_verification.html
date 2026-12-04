@@ -1,7 +1,7 @@
 <section class="card mb-3" aria-labelledby="ver-title">
-  <div class="card-header d-flex flex-wrap align-items-center gap-2"><h2 class="h6 mb-0" id="ver-title"><i class="bi bi-shield-check" aria-hidden="true"></i> Automatic verification</h2>
+  <div class="card-header d-flex flex-wrap align-items-center gap-2"><h{{ level|default:2 }} class="h6 mb-0" id="ver-title"><i class="bi bi-shield-check" aria-hidden="true"></i> Automatic verification</h{{ level|default:2 }}>
     <span id="ver-status"></span></div>
-  <div class="card-body p-3" id="ver-body" aria-live="polite"><span class="small text-muted">Loading...</span></div>
+  <div class="card-body p-3" id="ver-body"><span class="small text-muted">Loading...</span></div>
   {% if can_dispatch and em.is_active %}
   <div class="card-footer d-flex flex-wrap gap-2">
     <form method="post" action="{% url 'emergency_action' em.id %}" class="d-flex flex-grow-1 gap-1">{% csrf_token %}
