@@ -123,6 +123,35 @@ def usb_unpair(request, device_id):
     return Response(status=204)
 
 
+@api_view(["POST"])
+def virtual_kit(request):
+    """{"action": "start", "scenario": "normal"} or {"action": "stop"}: the patient's SIMULATED virtual devices."""
+    from patient_monitoring import home_vitals as hv
+    u = _patient(request)
+    try:
+        if request.data.get("action") == "start":
+            hv.start_kit(u, request.data.get("scenario") or "normal")
+        elif request.data.get("action") == "stop":
+            hv.stop_kit(u)
+        else:
+            return _bad("action must be start or stop.")
+    except hv.HomeVitalsError as e:
+        return _bad(e)
+    return Response(hv.kit_state(u))
+
+
+@api_view(["POST"])
+def virtual_device(request, pk):
+    """{"action": "connect" | "disconnect" | "enable" | "disable" | "recharge"} on one of my virtual devices."""
+    from patient_monitoring import home_vitals as hv
+    u = _patient(request)
+    try:
+        hv.kit_device_action(u, pk, str(request.data.get("action", "")))
+    except hv.HomeVitalsError as e:
+        return _bad(e)
+    return Response(hv.kit_state(u))
+
+
 @api_view(["GET"])
 def my_readings(request):
     if request.user.role != "patient":

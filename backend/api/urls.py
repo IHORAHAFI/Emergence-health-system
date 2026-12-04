@@ -56,6 +56,8 @@ urlpatterns = [
     path("devices/bluetooth/", ia.bluetooth_register),
     path("devices/bluetooth/<int:pk>/", ia.bluetooth_set),
     path("devices/usb/pair/", ia.usb_pair),
+    path("devices/virtual/", ia.virtual_kit),
+    path("devices/virtual/<int:pk>/", ia.virtual_device),
     path("devices/usb/<str:device_id>/", ia.usb_unpair),
     path("journeys/", ja.journeys),
     path("journeys/start/", ja.journey_start),

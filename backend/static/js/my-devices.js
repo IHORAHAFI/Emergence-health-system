@@ -39,7 +39,45 @@
     if (data.pairing && !$('dev-pair-out').dataset.code) $('dev-pair-out').innerHTML = `<p class="mt-2">Waiting for board ${E(data.pairing.device_id)} to pair (code valid until ${t(data.pairing.expires)}).</p>`;
     queueNote();
   }
-  async function refresh() { data = await api('devices/'); render(); }
+  // ------------------------------------------------ virtual devices (SIMULATED), same engine and card as the admin simulator
+  const ICON = {thermometer: 'bi-thermometer-half', pulse_oximeter: 'bi-lungs', blood_pressure: 'bi-activity', heart_rate: 'bi-heart-pulse', respiratory: 'bi-wind'};
+  const ago = s => { const m = Math.max(0, Math.round((Date.now() - new Date(s)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min` : t(s); };
+  function renderVirtual() {
+    const v = data.virtual, sel = $('vk-scenario');
+    if (!sel.options.length) sel.innerHTML = Object.entries(v.scenarios).map(([k, l]) => `<option value="${E(k)}">${E(l)}</option>`).join('');
+    if (v.running && document.activeElement !== sel) sel.value = v.scenario;
+    $('vk-start').innerHTML = v.running ? '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Restart with this choice' : '<i class="bi bi-play-fill" aria-hidden="true"></i> Start virtual devices';
+    $('vk-stop').classList.toggle('d-none', !v.running);
+    const html = !v.running ? '<p class="text-muted mb-0">Virtual devices are off.</p>' : v.devices.map(d => {
+      const st = {connected: d.last_sent_at ? ['text-success', 'Receiving data'] : ['text-success', 'Connected'], disconnected: ['text-danger', 'Disconnected'],
+                  off: ['text-muted', 'Switched off'], battery_empty: ['text-danger', 'Battery empty']}[d.state] || ['text-muted', d.state];
+      const main = d.values[0], rest = d.values.slice(1);
+      return `<div class="col-sm-6 col-lg-4"><section class="card p-3 h-100" aria-label="${E(d.name)}, simulated">
+        <div class="d-flex gap-2 align-items-center"><span class="kpi-chip" aria-hidden="true"><i class="bi ${ICON[d.kind] || 'bi-cpu'}"></i></span>
+          <div><div class="fw-bold">${E(d.name)}</div><div class="text-muted small">${E(d.device_id)}${d.last_sent_at ? ' · ' + ago(d.last_sent_at) : ''}</div></div></div>
+        <div class="mt-2"><span class="fs-3 fw-bold">${main ? E(main.value) : '--'}</span> <span class="text-muted">${main ? E(main.unit) : ''}</span>${rest.map(x => ` <span class="text-muted">· ${E(x.value)} ${E(x.unit)}</span>`).join('')}</div>
+        <div class="${st[0]} fw-semibold"><i class="bi bi-circle-fill" style="font-size:.6rem" aria-hidden="true"></i> ${st[1]}</div>
+        <div class="d-flex justify-content-between text-muted small mt-1"><span>${d.last_sent_at ? new Date(d.last_sent_at).toLocaleTimeString() : 'no data yet'}</span><span>${d.transmissions} sent</span></div>
+        <div class="d-flex align-items-center gap-2 mt-1"><div class="batt flex-grow-1 ${d.battery < 20 ? 'low' : ''}" role="img" aria-label="Battery ${d.battery}%"><span style="width:${d.battery}%"></span></div><span class="small text-muted">${d.battery}%</span></div>
+        ${d.error ? `<div class="text-danger small mt-1">${E(d.error)}</div>` : ''}
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          ${d.connected ? `<button class="btn btn-sm btn-outline-secondary" data-vd="${d.id}" data-a="disconnect"><i class="bi bi-plug" aria-hidden="true"></i> Disconnect</button>` : `<button class="btn btn-sm btn-outline-primary" data-vd="${d.id}" data-a="connect"><i class="bi bi-plug-fill" aria-hidden="true"></i> Connect</button>`}
+          ${d.enabled ? `<button class="btn btn-sm btn-light" data-vd="${d.id}" data-a="disable"><i class="bi bi-power" aria-hidden="true"></i><span class="visually-hidden">Switch off ${E(d.name)}</span></button>` : `<button class="btn btn-sm btn-light" data-vd="${d.id}" data-a="enable"><i class="bi bi-power" aria-hidden="true"></i> On</button>`}
+          ${d.battery < 100 ? `<button class="btn btn-sm btn-light" data-vd="${d.id}" data-a="recharge"><i class="bi bi-battery-charging" aria-hidden="true"></i><span class="visually-hidden">Recharge ${E(d.name)}</span></button>` : ''}
+        </div></section></div>`;
+    }).join('');
+    if ($('vk-cards')._h !== html && !$('vk-cards').contains(document.activeElement)) { $('vk-cards').innerHTML = html; $('vk-cards')._h = html; }
+  }
+  $('vk-start').onclick = async () => { try { data.virtual = await api('devices/virtual/', 'POST', {action: 'start', scenario: $('vk-scenario').value}); say('vk-msg', 'Virtual devices are sending SIMULATED values.', true); renderVirtual(); } catch (e) { say('vk-msg', e.message); } };
+  $('vk-stop').onclick = async () => { try { data.virtual = await api('devices/virtual/', 'POST', {action: 'stop'}); say('vk-msg', 'Virtual devices stopped. Their values stay in your history, marked SIMULATED.', true); renderVirtual(); } catch (e) { say('vk-msg', e.message); } };
+  $('vk-cards').onclick = async ev => {
+    const b = ev.target.closest('[data-vd]'); if (!b) return;
+    b.disabled = true;
+    try { data.virtual = await api(`devices/virtual/${b.dataset.vd}/`, 'POST', {action: b.dataset.a}); $('vk-cards')._h = null; b.blur(); renderVirtual(); }
+    catch (e) { say('vk-msg', e.message); b.disabled = false; }
+  };
+
+  async function refresh() { data = await api('devices/'); render(); renderVirtual(); }
 
   // ------------------------------------------------ consent
   $('dev-consent-on').onclick = async () => { try { await api('home-monitoring/consent/', 'POST'); say('dev-consent-msg', 'Sharing is on.', true); await refresh(); } catch (e) { say('dev-consent-msg', e.message); } };
@@ -119,5 +157,5 @@
   };
 
   window.addEventListener('online', flush);
-  App.live(async () => { await refresh(); if (navigator.onLine && queue().length) flush(); }, {interval: 10000, slowInterval: 20000});
+  App.live(async () => { await refresh(); if (navigator.onLine && queue().length) flush(); }, {interval: 5000, slowInterval: 10000});
 })();

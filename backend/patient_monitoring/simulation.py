@@ -94,6 +94,8 @@ BATTERY_PER_TRANSMISSION = 0.25
 
 
 def phases_for(session):
+    if session.patient_id and (session.custom or {}).get("kit") == "patient":  # patient's own virtual devices
+        return SCENARIOS.get(session.scenario, SCENARIOS["normal"])["phases"]
     if session.patient_id:  # home vital-signs demo: temperature + blood pressure scenarios only
         from .home_vitals import SCENARIOS as HOME
         return HOME.get(session.scenario, HOME["normal"])["phases"]
@@ -278,6 +280,8 @@ def tick(session, max_steps=5):
 
 def device_fields(session, kind):
     """Fields a device transmits: for a test request, only what the patient asked for."""
+    if session.patient_id and (session.custom or {}).get("kit") == "patient":
+        return DEVICE_FIELDS[kind]  # all five virtual devices; stored as SIMULATED, apart from camera readings
     if session.patient_id:  # never heart rate: that comes only from the patient's camera test
         from .home_vitals import FIELDS as HOME_FIELDS
         return HOME_FIELDS.get(kind, ())
@@ -313,7 +317,8 @@ def _run_step(session):
         try:
             if session.patient_id:
                 from .home_vitals import record as record_home
-                r = record_home(session.patient, dict(payload), info)
+                r = record_home(session.patient, dict(payload), info,
+                                full=(session.custom or {}).get("kit") == "patient")
             elif session.test_request_id:
                 from .test_requests import record_test_reading
                 r = record_test_reading(session.test_request, dict(payload), VitalSignReading.Source.SIMULATED,

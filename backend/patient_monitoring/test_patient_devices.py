@@ -179,3 +179,93 @@ class PatientDevicesTests(TestCase):
         self.assertContains(r, proactive.HOME_CONSENT_TEXT[:40])
         self.client.force_login(self.op)
         self.assertEqual(self.client.get(reverse("my_devices")).status_code, 403)
+
+
+class VirtualKitTests(TestCase):
+    """A patient without hardware runs the admin simulator's five virtual devices for themself (SIMULATED)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_data", verbosity=0)
+
+    def setUp(self):
+        self.p1, self.p2 = User.objects.get(username="patient1"), User.objects.get(username="patient2")
+        self.api = APIClient()
+        self.api.force_authenticate(self.p1)
+
+    def advance(self, steps=6):
+        from .models import SimulationSession
+        from . import home_vitals
+        for _ in range(steps):
+            SimulationSession.objects.filter(patient=self.p1, status="running").update(
+                last_tick_at=timezone.now() - timedelta(seconds=60))
+            home_vitals.tick_running(self.p1)
+
+    def test_start_send_and_label(self):
+        r = self.api.post("/api/devices/virtual/", {"action": "start", "scenario": "tachycardia"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(len(r.data["devices"]), 5)
+        self.advance()
+        v = self.api.get("/api/devices/").data["virtual"]
+        hr = next(d for d in v["devices"] if d["kind"] == "heart_rate")
+        self.assertGreater(hr["transmissions"], 0)
+        self.assertEqual(hr["values"][0]["unit"], "bpm")
+        self.assertLess(hr["battery"], 100)
+        rows = VitalSignReading.objects.filter(patient=self.p1, heart_rate_bpm__isnull=False)
+        self.assertTrue(rows.exists())
+        self.assertFalse(rows.exclude(source="simulated").exists())          # never stored as a real measurement
+        self.assertFalse(rows.filter(emergency__isnull=False).exists())      # never attached to an emergency
+        hist = self.api.get("/api/devices/").data["history"]
+        self.assertTrue(hist and all(h["source"] == "SIMULATED" for h in hist))
+        own = [d for d in self.api.get("/api/devices/").data["devices"] if not d["simulated"]]
+        self.assertEqual(own, [])                                            # not listed as the patient's hardware
+
+    def test_device_controls_and_stop(self):
+        dev = self.api.post("/api/devices/virtual/", {"action": "start"}, format="json").data["devices"][0]
+        r = self.api.post(f"/api/devices/virtual/{dev['id']}/", {"action": "disconnect"}, format="json")
+        self.assertEqual(next(d for d in r.data["devices"] if d["id"] == dev["id"])["state"], "disconnected")
+        before = next(d for d in r.data["devices"] if d["id"] == dev["id"])["transmissions"]
+        self.advance()
+        after = next(d for d in self.api.get("/api/devices/").data["virtual"]["devices"] if d["id"] == dev["id"])
+        self.assertEqual(after["transmissions"], before)                    # a disconnected device sends nothing
+        self.assertEqual(self.api.post(f"/api/devices/virtual/{dev['id']}/", {"action": "fly"}, format="json").status_code, 400)
+        self.assertFalse(self.api.post("/api/devices/virtual/", {"action": "stop"}, format="json").data["running"])
+        n = VitalSignReading.objects.filter(patient=self.p1).count()
+        self.advance()
+        self.assertEqual(VitalSignReading.objects.filter(patient=self.p1).count(), n)  # stopped: no more readings
+
+    def test_isolation_permissions_and_one_generator(self):
+        from .models import SimulationSession
+        dev = self.api.post("/api/devices/virtual/", {"action": "start"}, format="json").data["devices"][0]
+        other = APIClient()
+        other.force_authenticate(self.p2)
+        self.assertEqual(other.post(f"/api/devices/virtual/{dev['id']}/", {"action": "disconnect"}, format="json").status_code, 400)
+        self.assertFalse(other.get("/api/devices/").data["virtual"]["running"])
+        op = APIClient()
+        op.force_authenticate(User.objects.get(username="operator"))
+        self.assertEqual(op.post("/api/devices/virtual/", {"action": "start"}, format="json").status_code, 403)
+        self.api.post("/api/devices/virtual/", {"action": "start", "scenario": "fever"}, format="json")
+        self.assertEqual(SimulationSession.objects.filter(patient=self.p1, status="running").count(), 1)
+        self.assertEqual(self.api.post("/api/devices/virtual/", {"action": "start", "scenario": "nope"},
+                                       format="json").status_code, 400)
+
+    def test_works_with_a_normal_browser_login(self):
+        self.client.force_login(self.p1)  # session login: request.user is a lazy object, as in a real browser
+        r = self.client.post("/api/devices/virtual/", {"action": "start", "scenario": "normal"},
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        dev = r.json()["devices"][0]["id"]
+        self.assertEqual(self.client.post(f"/api/devices/virtual/{dev}/", {"action": "disconnect"},
+                                          content_type="application/json").status_code, 200)
+        self.assertEqual(self.client.post("/api/devices/usb/pair/", {"device_id": "BOARD_S"},
+                                          content_type="application/json").status_code, 201)
+        self.assertEqual(self.client.post("/api/devices/bluetooth/", {"device": DEV},
+                                          content_type="application/json").status_code, 201)
+        self.assertEqual(self.client.post("/api/devices/virtual/", {"action": "stop"},
+                                          content_type="application/json").status_code, 200)
+
+    def test_operator_home_vitals_unchanged(self):
+        from . import home_vitals
+        s = home_vitals.start(self.p1, User.objects.get(username="operator"), "fever", 10)
+        self.assertEqual(s.devices.count(), 2)  # operator demo: thermometer + blood pressure only, no heart rate
+        self.assertFalse(self.api.get("/api/devices/").data["virtual"]["running"])

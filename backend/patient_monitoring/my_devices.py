@@ -101,9 +101,13 @@ def overview(patient):
     pending = IoTDevice.objects.filter(pairing_patient=patient, pairing_expires__gt=now).first()
     history = VitalSignReading.objects.filter(patient=patient, emergency__isnull=True,
                                               test_request__isnull=True).select_related("device")[:30]
+    from . import home_vitals
+    home_vitals.tick_running(patient)  # also advanced by the background scheduler when no page is open
     return {
         "consent": home_consent(patient) is not None,
-        "devices": [bluetooth_dict(d, now) for d in patient.medical_devices.exclude(kind="simulator").order_by("-last_seen")]
+        "virtual": home_vitals.kit_state(patient),
+        "devices": [bluetooth_dict(d, now) for d in patient.medical_devices.exclude(kind="simulator")
+                    .exclude(manufacturer=home_vitals.MANUFACTURER).order_by("-last_seen")]
         + [usb_dict(d, now) for d in IoTDevice.objects.filter(patient=patient)],
         "pairing": {"device_id": pending.device_id, "expires": pending.pairing_expires.isoformat()} if pending else None,
         "history": [{"at": r.measured_at.isoformat(), "values": _values(r), "source": _source(r),

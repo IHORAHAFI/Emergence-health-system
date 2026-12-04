@@ -117,6 +117,82 @@ def start(patient, operator, scenario="normal", interval_s=DEFAULT_INTERVAL_S):
     return s
 
 
+# ------------------------------------------------------------------ the patient's own virtual devices
+KIT_INTERVAL_S = 10
+
+
+def kit_session(patient):
+    s = active_session(patient)
+    return s if s and (s.custom or {}).get("kit") == "patient" else None
+
+
+def start_kit(patient, scenario="normal"):
+    """A patient without physical devices starts the five virtual devices of the admin simulator for themself.
+    Every value is SIMULATED. Starting again replaces the earlier generator (never two for one patient)."""
+    from . import simulation
+    if patient.role != "patient" or not patient.is_active:
+        raise HomeVitalsError("Only an active patient account can start virtual devices.")
+    if scenario not in simulation.SCENARIOS or scenario == "custom":
+        raise HomeVitalsError("Unknown scenario.")
+    from django.contrib.auth import get_user_model
+    with transaction.atomic():
+        patient = get_user_model().objects.select_for_update().get(pk=patient.pk)  # request.user is a lazy wrapper
+        for old in SimulationSession.objects.filter(patient=patient, status__in=["ready", "running", "paused"]):
+            _stop(old, patient, "replaced by the patient's virtual devices")
+        now = timezone.now()
+        s = SimulationSession.objects.create(
+            patient=patient, scenario=scenario, started_by=patient, status="running", custom={"kit": "patient"},
+            speed=SimulationSession.BASE_TICK_SECONDS / KIT_INTERVAL_S, last_tick_at=now,
+            current=dict(simulation.BASELINE))
+        for kind, name, prefix, _f, every in simulation.DEVICES:
+            VirtualDevice.objects.create(session=s, kind=kind, name=name, every_steps=every,
+                                         device_id=f"{prefix}-{secrets.token_hex(2).upper()}")
+        s.current = simulation.measured_values(s, 0)
+        s.save(update_fields=["current"])
+    simulation.event(s, f"Virtual devices started by the patient: {simulation.SCENARIOS[scenario]['label']}.")
+    services._safe(services.audit, patient, None, "virtual_devices_started", scenario)
+    return s
+
+
+def stop_kit(patient):
+    s = kit_session(patient)
+    if s is None:
+        raise HomeVitalsError("No virtual devices are running.")
+    _stop(s, patient, "stopped by the patient")
+    services._safe(services.audit, patient, None, "virtual_devices_stopped")
+
+
+def kit_device_action(patient, device_pk, action):
+    from . import simulation
+    s = kit_session(patient)
+    dev = s.devices.filter(pk=device_pk).first() if s else None
+    if dev is None:
+        raise HomeVitalsError("Device not found.")
+    try:
+        simulation.device_action(dev, action)
+    except ValueError as e:
+        raise HomeVitalsError(str(e))
+    return dev
+
+
+def kit_state(patient):
+    from . import simulation
+    s = kit_session(patient)
+    if s is None:
+        return {"running": False, "scenarios": {k: v["label"] for k, v in simulation.SCENARIOS.items() if k != "custom"}}
+    devices = []
+    for d in s.devices.all():
+        vals = [{"label": f.replace("_", " ").split(" ")[0], "field": f, "value": d.last_values.get(f),
+                 "unit": simulation.UNITS[f]} for f in simulation.DEVICE_FIELDS[d.kind] if f in (d.last_values or {})]
+        devices.append({"id": d.id, "kind": d.kind, "name": d.name, "device_id": d.device_id, "state": d.state,
+                        "enabled": d.enabled, "connected": d.connected, "battery": round(d.battery_pct),
+                        "values": vals, "last_sent_at": d.last_sent_at.isoformat() if d.last_sent_at else None,
+                        "transmissions": d.transmissions, "error": d.last_error})
+    return {"running": True, "scenario": s.scenario, "scenario_label": simulation.SCENARIOS[s.scenario]["label"],
+            "started_at": s.created_at.isoformat(), "interval_s": KIT_INTERVAL_S, "devices": devices,
+            "scenarios": {k: v["label"] for k, v in simulation.SCENARIOS.items() if k != "custom"}}
+
+
 def _stop(session, user, why="stopped"):
     from . import simulation
     SimulationSession.objects.filter(pk=session.pk).update(status="stopped", stopped_at=timezone.now())
@@ -164,9 +240,12 @@ def tick_running(patient=None):
     return n
 
 
-def record(patient, data, device_info):
-    """Store one SIMULATED temperature and/or blood-pressure reading for a patient (no emergency attached)."""
-    data = {k: v for k, v in data.items() if k in ("temperature_c", "systolic_mmhg", "diastolic_mmhg")}
+def record(patient, data, device_info, full=False):
+    """Store one SIMULATED reading for a patient (no emergency attached). full=True: the patient's own virtual device
+    kit, which may also send heart rate, SpO2 and breathing rate (still SIMULATED, never mixed with camera data)."""
+    allowed = ("temperature_c", "systolic_mmhg", "diastolic_mmhg") + (
+        ("heart_rate_bpm", "spo2_pct", "respiratory_rate") if full else ())
+    data = {k: v for k, v in data.items() if k in allowed}
     if not data:
         raise services.ReadingRejected("Nothing to record.")
     sys_, dia = data.get("systolic_mmhg"), data.get("diastolic_mmhg")
