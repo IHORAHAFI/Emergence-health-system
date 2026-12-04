@@ -1,16 +1,35 @@
 name: Keep Render backend awake
 
+# Render's free plan puts the site to sleep after 15 minutes without visitors.
+# GitHub often delays or skips short schedules, so one run stays alive for about 5.5 hours, visits the site
+# every 9 minutes, then starts the next run. The schedule is only a backup that restarts the chain if it stops.
 on:
   schedule:
-    - cron: "*/10 * * * *"   # every 10 minutes (Render free services sleep after 15)
-  workflow_dispatch:          # allows a manual run from the Actions tab
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive        # never two runs at once
+  cancel-in-progress: false
+
+permissions:
+  actions: write           # lets a run start the next one
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 345
     steps:
-      - name: Ping backend
+      - name: Visit the site every 9 minutes
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 https://ai-medical-emergency.onrender.com/api/)
-          echo "Backend answered HTTP $code"
+          end=$(( $(date +%s) + 330*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 https://ai-medical-emergency.onrender.com/api/ || true)
+            echo "$(date -u +%H:%M) site answered HTTP $code"
+            sleep 540
+          done
+      - name: Start the next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keep-alive.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
