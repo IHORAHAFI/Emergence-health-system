@@ -135,7 +135,8 @@ def accept(req, operator):
         raise TestRequestError("Only pending requests can be accepted (someone may have accepted it already).")
     req.refresh_from_db()
     _tell_patient(req, "Test request accepted",
-                  f"An operator received your request {req.reference} ({req.test_names}). Testing will start soon.")
+                  f"An operator received your request {req.reference} ({req.test_names}). Testing will start soon. "
+                  "You can connect your own device in My devices, or use virtual devices (SIMULATED) if you have none.")
     push("operators", "test_request", req, status=req.status)
     from emergency import alert_workflow
     alert_workflow.cancelled(req, operator)  # audit: remaining alerts + AI takeover cancelled

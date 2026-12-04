@@ -298,7 +298,8 @@ def accept_emergency(em, operator):
     if updated:
         log_status(em, f"Accepted by operator {operator.get_full_name() or operator.username}", operator)
         notify_user(em.patient, f"Emergency {em.reference}: accepted",
-                    "An operator is now handling your request.", em)
+                    "An operator is now handling your request. You can send your vital signs: open My devices and "
+                    "connect your device, or use virtual devices (SIMULATED) if you have none.", em)
         nudge_operators(em)
         from . import alert_workflow
         alert_workflow.cancelled(em, operator)  # audit: remaining alerts + AI takeover cancelled

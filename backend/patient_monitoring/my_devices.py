@@ -204,6 +204,14 @@ def unpair(patient, device_id):
     services.audit(patient, None, "device_unpaired", device_id)
 
 
+def choice_state(patient):
+    """For the "send your vital signs" box: does the patient already have a connected device or virtual devices?"""
+    from . import home_vitals
+    return {"own": patient.medical_devices.filter(connected=True, is_simulated=False).exists()
+            or IoTDevice.objects.filter(patient=patient).exists(),
+            "virtual": home_vitals.kit_session(patient) is not None}
+
+
 # ------------------------------------------------------------------ staff overview
 def staff_overview(user):
     """Operators and admins: who has devices and whether data is arriving. No values of patients outside their

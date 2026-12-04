@@ -269,3 +269,63 @@ class VirtualKitTests(TestCase):
         s = home_vitals.start(self.p1, User.objects.get(username="operator"), "fever", 10)
         self.assertEqual(s.devices.count(), 2)  # operator demo: thermometer + blood pressure only, no heart rate
         self.assertFalse(self.api.get("/api/devices/").data["virtual"]["running"])
+
+
+class DeviceChoiceAfterAcceptTests(TestCase):
+    """Once an operator accepts a request, the patient is offered: connect a device, or use virtual devices."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_data", verbosity=0)
+
+    def setUp(self):
+        from emergency import services
+        self.p1, self.op = User.objects.get(username="patient1"), User.objects.get(username="operator")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.em = services.create_emergency(self.p1, {"emergency_type": "other", "latitude": -1.95, "longitude": 30.06,
+                                                          "location_source": "gps", "location_consent": True},
+                                                allow_duplicate=True)
+        self.client.force_login(self.p1)
+
+    def track(self):
+        return self.client.get(reverse("track", args=[self.em.reference]))
+
+    def test_box_appears_only_after_accept_and_starts_virtual(self):
+        from emergency import services
+        self.assertNotContains(self.track(), "I have no device: use virtual devices")
+        services.accept_emergency(self.em, self.op)
+        self.assertTrue(self.p1.notifications.filter(message__contains="My devices").exists())
+        r = self.track()
+        self.assertContains(r, "Connect my own device")
+        self.assertContains(r, "I have no device: use virtual devices")
+        self.assertContains(self.client.get(reverse("patient_home")), "I have no device: use virtual devices")
+        r = self.client.post(reverse("start_virtual_devices"))
+        self.assertRedirects(r, reverse("my_devices") + "#t-virtual", fetch_redirect_response=False)
+        from . import home_vitals
+        self.assertIsNotNone(home_vitals.kit_session(self.p1))
+        self.assertContains(self.track(), "See my virtual devices")  # no second start button
+
+    def test_own_device_replaces_the_choice(self):
+        from emergency import services
+        services.accept_emergency(self.em, self.op)
+        my_devices.register_bluetooth(self.p1, DEV)
+        r = self.track()
+        self.assertContains(r, "Your device is connected")
+        self.assertNotContains(r, "I have no device: use virtual devices")
+
+    def test_others_never_see_it_and_get_is_refused(self):
+        from emergency import services
+        services.accept_emergency(self.em, self.op)
+        self.client.force_login(self.op)
+        self.assertNotContains(self.client.get(reverse("track", args=[self.em.reference])), "use virtual devices")
+        self.assertEqual(self.client.post(reverse("start_virtual_devices")).status_code, 403)
+        self.client.force_login(self.p1)
+        self.assertEqual(self.client.get(reverse("start_virtual_devices")).status_code, 405)
+
+    def test_accepted_test_request_shows_it(self):
+        from . import test_requests as tr
+        from .models import MedicalTestRequest as R
+        req = R.objects.create(patient=self.p1, tests=["temperature"])
+        self.assertNotContains(self.client.get(reverse("patient_test_detail", args=[req.reference])), "use virtual devices")
+        tr.accept(req, self.op)
+        self.assertContains(self.client.get(reverse("patient_test_detail", args=[req.reference])), "use virtual devices")

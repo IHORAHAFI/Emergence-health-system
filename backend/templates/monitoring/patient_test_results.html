@@ -17,6 +17,7 @@
 </div>
 
 <p class="fs-5 mb-3" id="status-text" role="status" aria-live="polite"></p>
+{% if devices %}{% include "portal/_device_choice.html" %}{% endif %}
 <div class="card p-3 mb-3">
   <ol class="d-flex flex-wrap justify-content-between gap-2 small list-unstyled mb-0" id="timeline" aria-label="{% translate 'Progress' %}">
     <li data-step="requested"><i class="bi bi-circle-fill" aria-hidden="true"></i> {% translate "1. Request sent" %}<span class="visually-hidden" data-done></span><br><span class="text-muted" data-time></span></li>

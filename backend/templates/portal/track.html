@@ -10,6 +10,7 @@
     <button class="btn btn-outline-secondary btn-sm">Cancel request</button></form>
   {% endif %}
 </div>
+{% if user.role == 'patient' and em.is_active and em.accepted_at and devices %}{% include "portal/_device_choice.html" %}{% endif %}
 {% if user.role == 'patient' and em.is_active %}
 <section class="card p-3 mb-3" aria-labelledby="conf-title">
   <h2 class="h5 mb-1" id="conf-title">Your request is saved and the team is alerted.</h2>

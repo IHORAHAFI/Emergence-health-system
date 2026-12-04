@@ -1,0 +1,20 @@
+{% load i18n %}
+{# Shown to the patient once an operator has accepted their request: how to send vital signs. #}
+<section class="card mb-3 border-primary" aria-labelledby="dc-title"><div class="card-body p-3">
+  <h2 class="h5" id="dc-title"><i class="bi bi-heart-pulse text-danger" aria-hidden="true"></i> {% translate "The team is handling your request. Send your vital signs" %}</h2>
+  {% if devices.own %}
+  <p class="mb-2">{% translate "Your device is connected. Take a measurement and it is sent to the team automatically." %}</p>
+  <a class="btn btn-primary" href="{% url 'my_devices' %}">{% translate "Open my devices" %}</a>
+  {% elif devices.virtual %}
+  <p class="mb-2">{% translate "Virtual devices are sending SIMULATED values. They are demonstration data, not measurements of your body." %}</p>
+  <a class="btn btn-primary" href="{% url 'my_devices' %}#t-virtual">{% translate "See my virtual devices" %}</a>
+  {% else %}
+  <p class="mb-2">{% translate "Choose one. The medical team sees the readings at once." %}</p>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'my_devices' %}#t-add"><i class="bi bi-bluetooth" aria-hidden="true"></i> {% translate "Connect my own device" %}</a>
+    <form method="post" action="{% url 'start_virtual_devices' %}">{% csrf_token %}
+      <button class="btn btn-outline-primary"><i class="bi bi-broadcast-pin" aria-hidden="true"></i> {% translate "I have no device: use virtual devices" %} <span class="badge badge-sim">SIMULATED</span></button></form>
+  </div>
+  <p class="text-muted small mt-2 mb-0">{% translate "Virtual devices send demonstration values only. Never rely on them for your health." %}</p>
+  {% endif %}
+</div></section>

@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponseForbidden, JsonResponse
+from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -87,8 +88,12 @@ def _latest_test(user):
 def patient_home(request):
     qs = request.user.emergencies.select_related("assigned_hospital", "assigned_ambulance",
                                                  "assigned_ambulance__driver")
+    from patient_monitoring.my_devices import choice_state
+    active = qs.exclude(status__in=["completed", "cancelled"]).first()
+    accepted_test = request.user.test_requests.filter(status__in=["accepted", "testing"]).exists()
     return render(request, "portal/patient_home.html", {
-        "active": qs.exclude(status__in=["completed", "cancelled"]).first(),
+        "devices": choice_state(request.user) if (active and active.accepted_at) or accepted_test else None,
+        "active": active,
         "history": qs.filter(status__in=["completed", "cancelled"])[:10],
         "total_requests": qs.count(),
         **_latest_test(request.user),
@@ -99,6 +104,19 @@ def patient_home(request):
         "profile": getattr(request.user, "patient_profile", None),
         "hotline": settings.EMERGENCY_HOTLINE,
     })
+
+
+@role_required("patient")
+@require_POST
+def start_virtual_devices(request):
+    """One click from the "send your vital signs" box: start the patient's SIMULATED virtual devices."""
+    from patient_monitoring import home_vitals
+    try:
+        home_vitals.start_kit(request.user, "normal")
+        messages.success(request, "Virtual devices started. They send SIMULATED values, not measurements of your body.")
+    except home_vitals.HomeVitalsError as e:
+        messages.error(request, str(e))
+    return redirect(reverse("my_devices") + "#t-virtual")
 
 
 @role_required("patient")
@@ -154,8 +172,10 @@ def track(request, ref):
         "assigned_hospital", "assigned_ambulance", "patient"), reference=ref)
     if not _can_view(request.user, em):
         return HttpResponseForbidden("You cannot view this emergency.")
+    from patient_monitoring.my_devices import choice_state
     return render(request, "portal/track.html", {
-        "em": em, "hotline": settings.EMERGENCY_HOTLINE, "verification": verification.for_patient(em)})
+        "em": em, "hotline": settings.EMERGENCY_HOTLINE, "verification": verification.for_patient(em),
+        "devices": choice_state(request.user) if request.user.pk == em.patient_id else None})
 
 
 @login_required

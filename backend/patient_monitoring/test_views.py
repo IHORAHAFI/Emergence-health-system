@@ -54,7 +54,10 @@ def patient_test_detail(request, ref):
     req = _own_request(request.user, ref)
     if request.user.role != "patient" and not svc.is_operator(request.user):
         raise Http404
-    return render(request, "monitoring/patient_test_results.html", {"req": req, "data": svc.as_dict(req)})
+    from .my_devices import choice_state
+    show = request.user.role == "patient" and req.status in ("accepted", "testing")
+    return render(request, "monitoring/patient_test_results.html", {"req": req, "data": svc.as_dict(req),
+                                                                     "devices": choice_state(request.user) if show else None})
 
 
 @login_required
