@@ -248,17 +248,33 @@ def staff_overview(user):
     usb = IoTDevice.objects.filter(patient__isnull=False).select_related("patient")
     rows = []
     for d in bt:
-        rows.append({"patient": d.patient, "device": f"{d.get_kind_display()} {d.name}", "connected": d.connected,
+        kind = d.get_kind_display()
+        rows.append({"patient": d.patient, "device": d.name if d.name.lower().startswith(kind.lower()[:6]) else f"{kind} {d.name}",
+                     "kind": d.kind, "connected": d.connected,
                      "receiving": bool(d.connected and d.last and d.last >= recent), "last": d.last, "readings": d.n,
                      "simulated": d.is_simulated, "error": False})
     for d in usb:
         last = d.readings.aggregate(m=Max("received_at"))["m"]
-        rows.append({"patient": d.patient, "device": f"USB board {d.device_id}", "connected": True,
+        rows.append({"patient": d.patient, "device": f"USB board {d.device_id}", "kind": "usb", "connected": True,
                      "receiving": bool(last and last >= recent), "last": last, "readings": d.readings.count(),
                      "simulated": d.mode == IoTDevice.Mode.SIMULATED,
                      "error": any(v in ("SENSOR_ERROR", "INVALID") for v in (d.sensor_state or {}).values())})
     rows.sort(key=lambda r: (r["last"] is None, -(r["last"].timestamp() if r["last"] else 0)))
-    return {"rows": rows[:50],
+    # One card per patient, newest activity first; several devices of the same type are folded into one line.
+    by_patient = {}
+    for r in rows:
+        g = by_patient.setdefault(r["patient"].pk, {"patient": r["patient"], "last": r["last"], "types": {}})
+        key = (r["kind"], r["simulated"])
+        t = g["types"].get(key)
+        if t is None:
+            g["types"][key] = {**r, "count": 1}
+        else:  # rows are newest first, so the first one seen keeps the latest status
+            t["count"] += 1
+            t["readings"] += r["readings"]
+            t["receiving"] = t["receiving"] or r["receiving"]
+            t["error"] = t["error"] or r["error"]
+    groups = [{**g, "types": list(g["types"].values())} for g in by_patient.values()]
+    return {"rows": rows[:50], "groups": groups,
             "patients": len({r["patient"].pk for r in rows if r["connected"]}),
             "connected": sum(r["connected"] for r in rows), "disconnected": sum(not r["connected"] for r in rows),
             "receiving": sum(r["receiving"] for r in rows), "errors": sum(r["error"] for r in rows)}

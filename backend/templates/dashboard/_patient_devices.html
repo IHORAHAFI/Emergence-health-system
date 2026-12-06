@@ -1,26 +1,42 @@
 {# Devices connected by patients (patients pair them; staff only watch). Data: my_devices.staff_overview. #}
 {% if devices %}
 <section class="card mb-3" aria-labelledby="pd-title" id="dash-devices" data-refresh>
-  <div class="card-header"><h2 class="h6 mb-0" id="pd-title"><i class="bi bi-cpu" aria-hidden="true"></i> Patient devices</h2></div>
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="h6 mb-0" id="pd-title"><i class="bi bi-cpu" aria-hidden="true"></i> Patient devices</h2>
+    <div class="d-flex flex-wrap gap-1 small">
+      <span class="status-pill secondary">{{ devices.patients }} patient{{ devices.patients|pluralize }}</span>
+      <span class="status-pill secondary">{{ devices.connected }} device{{ devices.connected|pluralize }}</span>
+      <span class="status-pill {% if devices.receiving %}success{% else %}secondary{% endif %}">{{ devices.receiving }} sending now</span>
+      {% if devices.errors %}<span class="status-pill danger">{{ devices.errors }} sensor error{{ devices.errors|pluralize }}</span>{% endif %}
+    </div>
+  </div>
   <div class="card-body p-3">
-    <ul class="list-inline mb-2">
-      <li class="list-inline-item status-pill secondary">{{ devices.patients }} patient{{ devices.patients|pluralize }} with devices</li>
-      <li class="list-inline-item status-pill secondary">{{ devices.connected }} connected</li>
-      <li class="list-inline-item status-pill {% if devices.receiving %}success{% else %}secondary{% endif %}">{{ devices.receiving }} sending now</li>
-      <li class="list-inline-item status-pill secondary">{{ devices.disconnected }} disconnected by the patient</li>
-      {% if devices.errors %}<li class="list-inline-item status-pill danger">{{ devices.errors }} with sensor errors</li>{% endif %}
-    </ul>
-    <p class="small text-muted mb-2">Patients connect and remove their own devices. No reading for a while does not mean the patient is well.</p>
-    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-      <thead><tr><th scope="col">Patient</th><th scope="col">Device</th><th scope="col">Status</th><th scope="col">Last reading</th><th scope="col">Readings</th></tr></thead>
-      <tbody>{% for r in devices.rows %}<tr>
-        <td><a href="{% url 'patient_detail' r.patient.pk %}">{{ r.patient.get_full_name|default:r.patient.username }}</a> <span class="text-muted">P-{{ r.patient.pk|stringformat:"05d" }}</span></td>
-        <td>{{ r.device }}{% if r.simulated %} <span class="badge badge-sim">SIMULATED</span>{% endif %}</td>
-        <td>{% if not r.connected %}<span class="badge text-bg-secondary">Disconnected</span>{% elif r.error %}<span class="badge text-bg-danger">Sensor error</span>{% elif r.receiving %}<span class="badge text-bg-success">Sending now</span>{% else %}<span class="badge text-bg-warning">No recent reading</span>{% endif %}</td>
-        <td>{% if r.last %}<time datetime="{{ r.last|date:'c' }}">{{ r.last|date:"d M H:i" }}</time>{% else %}Never{% endif %}</td>
-        <td>{{ r.readings }}</td></tr>
-      {% empty %}<tr><td colspan="5" class="text-muted">No patient has connected a device yet.</td></tr>{% endfor %}</tbody>
-    </table></div>
+    <p class="small text-muted mb-3"><i class="bi bi-info-circle" aria-hidden="true"></i> No reading for a while does not mean the patient is well.</p>
+    <div class="row g-3">
+    {% for g in devices.groups %}
+      <div class="col-md-6 col-xl-4"><article class="pd-card h-100">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <div class="pd-avatar" aria-hidden="true">{{ g.patient.first_name|default:g.patient.username|slice:":1"|upper }}</div>
+          <div class="min-w-0"><a class="fw-semibold" href="{% url 'patient_detail' g.patient.pk %}">{{ g.patient.get_full_name|default:g.patient.username }}</a>
+            <div class="small text-muted">P-{{ g.patient.pk|stringformat:"05d" }}{% if g.last %} · last {{ g.last|date:"d M H:i" }}{% endif %}</div></div>
+        </div>
+        <ul class="list-unstyled mb-0">{% for d in g.types %}
+          <li class="pd-dev">
+            <i class="bi {% if d.kind == 'heart_rate' %}bi-heart-pulse{% elif d.kind == 'thermometer' %}bi-thermometer-half{% elif d.kind == 'blood_pressure' %}bi-droplet-half{% elif d.kind == 'pulse_oximeter' %}bi-lungs{% elif d.kind == 'usb' %}bi-usb-symbol{% else %}bi-wind{% endif %}" aria-hidden="true"></i>
+            <span class="flex-grow-1 min-w-0 text-truncate" title="{{ d.device }}">{{ d.device }}{% if d.count > 1 %} <span class="text-muted">×{{ d.count }}</span>{% endif %}</span>
+            {% if d.simulated %}<span class="badge badge-sim">SIM</span>{% endif %}
+            {% if not d.connected %}<span class="badge text-bg-secondary">Disconnected</span>{% elif d.error %}<span class="badge text-bg-danger">Sensor error</span>{% elif d.receiving %}<span class="badge text-bg-success">Sending now</span>{% else %}<span class="badge text-bg-light border" title="No recent reading">Idle</span>{% endif %}
+          </li>{% endfor %}
+        </ul>
+      </article></div>
+    {% empty %}<p class="text-muted mb-0">No patient has connected a device yet.</p>{% endfor %}
+    </div>
   </div>
 </section>
+<style>
+.pd-card{border:1px solid var(--bs-border-color);border-radius:14px;padding:.9rem;background:var(--bs-body-bg)}
+.pd-avatar{flex:0 0 38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#e8f0fe;color:#1d4ed8;font-weight:700}
+.pd-dev{display:flex;align-items:center;gap:.5rem;padding:.35rem 0;border-top:1px dashed var(--bs-border-color);font-size:.88rem}
+.pd-dev .bi{color:#257de0}
+</style>
 {% endif %}

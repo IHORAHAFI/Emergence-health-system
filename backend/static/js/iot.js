@@ -51,7 +51,7 @@
       d.readings.forEach(x => { if (!known.has(x.id)) { if (!first) fresh.add(x.id); known.add(x.id); } });
       devs.innerHTML = d.devices.length ? d.devices.map(x => deviceItem(x, now)).join('')
         : '<li class="list-group-item small text-muted">No IoT device has connected yet. Start the serial bridge: python manage.py run_arduino_bridge</li>';
-      body.innerHTML = d.readings.length ? d.readings.map(x => row(x, now, d.stale_after_s, fresh.has(x.id))).join('')
+      body.innerHTML = d.readings.length ? d.readings.slice(0, 10).map(x => row(x, now, d.stale_after_s, fresh.has(x.id))).join('')
         : '<tr><td colspan="7"><div class="empty"><i class="bi bi-inbox" aria-hidden="true"></i>No IoT readings yet</div></td></tr>';
       first = false;
     }

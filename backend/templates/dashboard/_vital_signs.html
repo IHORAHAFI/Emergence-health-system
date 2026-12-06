@@ -1,6 +1,6 @@
 {% load static %}
-{# Vital Signs (operators + admins): camera-estimated heart rate + SIMULATED temperature / blood pressure.
-   Data: dashboard/home-vitals.json (database); WebSocket = nudge. Click a patient row for history charts. #}
+{% comment %}Vital Signs (operators + admins): camera-estimated heart rate + SIMULATED temperature / blood pressure.
+   Data: dashboard/home-vitals.json (database); WebSocket = nudge. Click a patient row for history charts.{% endcomment %}
 <section class="card mb-3" aria-labelledby="vs-title" data-vitals-operator
          data-url="{% url 'home_vitals_feed' %}" data-control="{% url 'home_vitals_control' %}">
   <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -21,13 +21,11 @@
         <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-action="stop"><i class="bi bi-stop-fill" aria-hidden="true"></i> Stop</button>
       </div>
     </form>
-    <p class="small text-muted mb-0 mt-2" data-msg role="status">The simulator generates <b>temperature and blood pressure only</b>
-      (labelled SIMULATED, never attached to an emergency, never used for alerts or dispatch). Heart rate comes only from the patient's phone-camera test.</p>
+    <p class="small text-muted mb-0 mt-2" data-msg role="status">Simulates temperature and blood pressure only (marked SIMULATED, never used for alerts).</p>
   </div>
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
-      <caption class="small px-3">Latest values, newest patient first. <b>CAMERA-ESTIMATED</b> = smartphone camera PPG (not medical-grade) ·
-        <b>SIMULATED</b> = demonstration data, not a real measurement. Click a row for history.</caption>
+      <caption class="small px-3">Click a patient for history.</caption>
       <thead><tr><th scope="col">Patient</th><th scope="col">Heart rate</th><th scope="col">Temperature</th>
         <th scope="col">Blood pressure</th><th scope="col">Simulator</th></tr></thead>
       <tbody><tr><td colspan="5" class="text-muted small">Loading…</td></tr></tbody>

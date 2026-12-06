@@ -6,14 +6,14 @@
     <span class="small text-muted"><span class="dot pulse" aria-hidden="true"></span> <span data-conn>connecting…</span></span>
   </div>
   <ul class="list-group list-group-flush" data-devices aria-label="Device connection status"></ul>
+  <details class="border-top"><summary class="small px-3 py-2">Latest readings (10 newest)</summary>
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
-      <caption class="small px-3">Newest first. <b>SIMULATED</b> = demonstration data, not a real measurement ·
-        <b>REAL</b> = physical sensor · <b>STALE</b> = no data from the device for a while, do not treat as current.</caption>
+      <caption class="small px-3"><b>SIM</b> = demo data · <b>STALE</b> = old, not current.</caption>
       <thead><tr><th scope="col">Device</th><th scope="col">Sensor</th><th scope="col">Value</th><th scope="col">Time</th>
         <th scope="col">Source</th><th scope="col">Status</th><th scope="col">Patient</th></tr></thead>
       <tbody><tr><td colspan="7" class="text-muted small">Loading…</td></tr></tbody>
     </table>
-  </div>
+  </div></details>
 </section>
 <script src="{% static 'js/iot.js' %}" defer></script>
