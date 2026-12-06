@@ -183,12 +183,8 @@ def analyze(req):
         self_care.append("Keep healthy habits: balanced meals, regular activity, enough sleep and no tobacco.")
     if level == URGENT:
         self_care.insert(0, "Do not stay alone. Ask someone to stay with you until you get help.")
-    note = ("Automatic analysis of your measurements - general information, not a diagnosis. Medicines other than "
-            "common self-care are only given by a health worker after an examination.")
-    if prof["age"] is not None and prof["age"] < 16:
-        note = "These limits are for adults; children have other normal values - ask a health worker. " + note
-    if simulated:
-        note = "These are SIMULATED demonstration values, not your body - this analysis only shows how it works. " + note
+    note = ("These limits are for adults; children have other normal values - ask a health worker."
+            if prof["age"] is not None and prof["age"] < 16 else "")
     return {"level": level, "title": ra.LEVEL_TITLE[level], "items": values["items"], "patterns": patterns,
             "measurements": measurements,
             "news2": {"score": news.get("score"), "partial": news.get("partial"), "risk_label": news.get("risk_label")},
@@ -227,5 +223,5 @@ def as_text(a):
         parts.append("Medicines: " + " ".join(a["medicines"]))
     if a["health_worker"]:
         parts.append("A health worker may do: " + " ".join(a["health_worker"]))
-    parts += [a["follow_up"], a["note"]]
+    parts += [a["follow_up"], a["note"]] if a["note"] else [a["follow_up"]]
     return " ".join(parts)

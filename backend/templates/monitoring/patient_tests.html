@@ -42,7 +42,10 @@
       <ul class="list-group list-group-flush list-compact">
       {% for r in open_requests %}<li class="list-group-item d-flex justify-content-between align-items-center gap-2" data-status="{{ r.reference }}" data-code="{{ r.status }}">
         <a class="fw-semibold text-decoration-none" href="{% url 'patient_test_detail' r.reference %}">{{ r.test_names }}<span class="d-block small text-muted fw-normal">{{ r.requested_at|date:"d M, H:i" }}</span></a>
-        <span class="status-pill {% if r.status == 'testing' %}primary{% elif r.status == 'accepted' %}info{% else %}warning{% endif %}">{% if r.status == 'testing' %}{% translate "In progress" %}{% elif r.status == 'accepted' %}{% translate "Accepted" %}{% else %}{% translate "Received" %}{% endif %}</span></li>
+        <span class="d-flex align-items-center gap-2">
+        {% if r.status == 'testing' %}<form method="post" action="{% url 'patient_test_complete' r.reference %}" data-confirm="Finish this test now? Your results and advice will be shown right away.">{% csrf_token %}
+          <button class="btn btn-sm btn-success"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Complete test" %}</button></form>{% endif %}
+        <span class="status-pill {% if r.status == 'testing' %}primary{% elif r.status == 'accepted' %}info{% else %}warning{% endif %}">{% if r.status == 'testing' %}{% translate "In progress" %}{% elif r.status == 'accepted' %}{% translate "Accepted" %}{% else %}{% translate "Received" %}{% endif %}</span></span></li>
       {% empty %}<li class="list-group-item"><div class="empty"><i class="bi bi-hourglass" aria-hidden="true"></i>{% translate "Nothing in progress." %}</div></li>{% endfor %}
       </ul></section>
   </div>

@@ -12,7 +12,7 @@
   <div class="d-flex gap-2 align-items-center">
     <span id="status" class="status-pill fs-6" aria-hidden="true">-</span>
     {% if user.role == 'patient' and req.status == 'testing' %}
-    <form method="post" action="{% url 'patient_test_complete' req.reference %}" id="complete-form" class="{% if not req.readings.exists %}d-none{% endif %}"
+    <form method="post" action="{% url 'patient_test_complete' req.reference %}" id="complete-form"
           data-confirm="Finish this test now? Your results and advice will be shown right away.">{% csrf_token %}
       <button class="btn btn-success btn-lg"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Complete my test" %}</button></form>{% endif %}
     {% if user.role == 'patient' and req.status in 'pending accepted' %}
@@ -109,10 +109,10 @@ function render(d) {
       + list('{% translate "Medicines" %}', 'bi-capsule', adv.medicines)
       + list('{% translate "What a health worker may do" %}', 'bi-hospital', adv.health_worker)
       + `<p class="fw-semibold mt-3 mb-2"><i class="bi bi-calendar-check" aria-hidden="true"></i> ${E(adv.follow_up)}</p>`
-      + `<p class="small text-muted mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> ${E(adv.note)}</p>`;
+      + (adv.note ? `<p class="small text-muted mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> ${E(adv.note)}</p>` : '');
   }
   document.getElementById('chart-card').classList.toggle('d-none', !has);
-  const cf = document.getElementById('complete-form'); if (cf) cf.classList.toggle('d-none', !(has && d.status === 'testing'));
+  const cf = document.getElementById('complete-form'); if (cf) cf.classList.toggle('d-none', d.status !== 'testing');
   if (!has) return;
   const rows = [...d.readings].reverse();
   const fields = d.fields;

@@ -53,7 +53,7 @@ class CompleteTests(Base):
         from . import test_requests as svc
         svc.complete(req, self.op)
         note = Notification.objects.filter(recipient=self.a, test_request=req, title__startswith="Advice on your results").get()
-        self.assertIn("not a diagnosis", note.message)
+        self.assertNotIn("this analysis only shows how it works", note.message)
         self.assertIn("SIMULATED", note.message)
         d = svc.as_dict(req)
         self.assertTrue(d["advice"]["items"])
@@ -216,3 +216,12 @@ class MeasurementAnalysisTests(AdvisorTests):
     def test_blood_pressure_trend(self):
         a = self.make([{"systolic_mmhg": s, "diastolic_mmhg": 80} for s in (120, 125, 135, 145, 150, 158)])
         self.assertIn("rose during the test", " ".join(a["measurements"][0]["analysis"]))
+
+
+class CompleteButtonTests(Base):
+    def test_running_test_has_complete_button_in_list(self):
+        self.request_as(self.a, "temperature")
+        req = MedicalTestRequest.objects.get(patient=self.a)
+        self.accept_and_start(req)
+        self.client.force_login(self.a)
+        self.assertContains(self.client.get("/patient/tests/"), f"/patient/tests/{req.reference}/complete/")
