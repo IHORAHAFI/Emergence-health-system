@@ -8,6 +8,10 @@
 .em-page .card{border-radius:14px;border-color:var(--bs-border-color);box-shadow:0 1px 3px rgba(0,0,0,.04)}
 .em-page .card-header{background:transparent;font-weight:600;padding:.75rem 1rem}
 .em-page .card-header .bi,.ed-sec .bi{color:#257de0;margin-right:.25rem}
+.ed-sub{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--bs-secondary-color);font-weight:600;margin:.9rem 0 .4rem}
+.ed-pos{display:flex;gap:.7rem;align-items:flex-start;border:1px solid var(--bs-border-color);border-radius:12px;padding:.55rem .75rem;margin-bottom:.45rem}
+.ed-pos>.bi{font-size:1.15rem;margin-top:.1rem}
+.ed-vitals .list-group-item{border:1px solid var(--bs-border-color);border-radius:12px;margin-bottom:.45rem}
 .ed-sec{font-weight:600;margin:.25rem 0 .6rem}
 .ed-avatar{flex:0 0 52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#e8f0fe;color:#1d4ed8;font-size:1.4rem;font-weight:700}
 .ed-tile{border:1px solid var(--bs-border-color);border-radius:12px;padding:.5rem .7rem;height:100%}
@@ -79,7 +83,7 @@
     <div role="region" aria-label="Map. Everything on it is also written below the map." id="map-region">
       <div id="map" class="map" aria-describedby="map-help"></div></div>
     <p id="map-help" class="visually-hidden">Use the arrow keys to move the map and plus or minus to zoom.</p>
-    <ul class="em-legend list-inline mb-1" aria-label="Map legend">
+    <ul class="em-legend visually-hidden" aria-label="Map legend">
       <li class="list-inline-item"><i class="bi bi-person-fill" style="color:#c92a2a" aria-hidden="true"></i> Patient</li>
       <li class="list-inline-item"><i class="bi bi-truck-front-fill" style="color:#e8590c" aria-hidden="true"></i> Ambulance</li>
       <li class="list-inline-item"><i class="bi bi-hospital-fill" style="color:#4f86e8" aria-hidden="true"></i> Hospital</li>
@@ -93,22 +97,22 @@
       <button type="button" class="btn btn-sm btn-outline-secondary" id="op-fit"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Show all</button>
       <a class="btn btn-sm btn-outline-secondary disabled" id="op-dir" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right" aria-hidden="true"></i> Directions</a>
     </div>
-    <h3 class="h6 mt-2 px-1">Positions</h3>
+    <h3 class="ed-sub px-1">Positions</h3>
     <div class="px-1" id="op-loc">
-      <div><b>Patient:</b> <span id="op-loc-badge"></span> <span id="op-loc-detail"></span></div>
-      <div><b>Ambulance:</b> <span id="op-amb-detail"></span></div>
-      <div><b>Hospital:</b> <span id="op-hosp-detail"></span></div>
-      <div><b>Road route:</b> <span id="op-route-detail"></span></div></div>
-    <h3 class="h6 mt-3 px-1">Vital signs</h3>
-    <ul class="list-group list-group-flush">
-      {% if not consent %}<li class="list-group-item px-1">Unavailable: the patient has not agreed to share vital signs.</li>{% else %}
+      <div class="ed-pos"><i class="bi bi-person-fill" style="color:#c92a2a" aria-hidden="true"></i><div><b>Patient</b> <span id="op-loc-badge"></span><div class="small text-muted" id="op-loc-detail"></div></div></div>
+      <div class="ed-pos"><i class="bi bi-truck-front-fill" style="color:#e8590c" aria-hidden="true"></i><div><b>Ambulance</b><div class="small text-muted" id="op-amb-detail"></div></div></div>
+      <div class="ed-pos"><i class="bi bi-hospital-fill" style="color:#4f86e8" aria-hidden="true"></i><div><b>Hospital</b><div class="small text-muted" id="op-hosp-detail"></div></div></div>
+      <div class="ed-pos"><i class="bi bi-signpost-split-fill" style="color:#495057" aria-hidden="true"></i><div><b>Road route</b><div class="small text-muted" id="op-route-detail"></div></div></div></div>
+    <h3 class="ed-sub px-1 mt-3">Vital signs</h3>
+    <ul class="list-group list-group-flush ed-vitals">
+      {% if not consent %}<li class="list-group-item px-1 text-muted"><i class="bi bi-lock" aria-hidden="true"></i> Not shared: the patient has not agreed to share vital signs.</li>{% else %}
       {% for r in vitals %}<li class="list-group-item px-1">{% include "monitoring/_vitals.html" with r=r %} · {{ r.measured_at|date:"d M H:i" }}
         {% if r.is_simulated %}<span class="badge badge-sim">SIMULATED</span> not a measurement{% elif r.source == "bluetooth" %}<span class="badge text-bg-success">REAL DEVICE</span> home devices can be inaccurate{% else %}<span class="badge text-bg-secondary">TYPED IN</span> not checked{% endif %}</li>
-      {% empty %}<li class="list-group-item px-1">Unavailable: nothing measured for this request.</li>{% endfor %}{% endif %}
+      {% empty %}<li class="list-group-item px-1 text-muted"><i class="bi bi-heart-pulse" aria-hidden="true"></i> Nothing measured for this request yet.</li>{% endfor %}{% endif %}
       {% for m in measurements %}<li class="list-group-item px-1">{{ m.get_kind_display }}{% if m.value is not None %} {{ m.value }} {{ m.unit }}{% endif %} · {{ m.measured_at|date:"d M H:i" }} <span class="badge text-bg-{% if m.status == 'measured' %}success{% else %}secondary{% endif %}">{{ m.get_status_display|upper }}</span></li>{% endfor %}
     </ul>
-    <a class="px-1" href="{% url 'vitals_detail' em.reference %}">Open history and charts</a>
-    <details class="px-1 mt-1"><summary>Live measurements</summary>{% include "dashboard/_measurements.html" with emergency=em level=3 %}</details>
+    <div class="d-flex flex-wrap gap-2 px-1 mt-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'vitals_detail' em.reference %}"><i class="bi bi-graph-up" aria-hidden="true"></i> History and charts</a></div>
+    <details class="px-1 mt-2"><summary class="small">Live measurements</summary>{% include "dashboard/_measurements.html" with emergency=em level=3 %}</details>
   </div></div></section>
 
   <section class="col-lg-6" aria-labelledby="t-c" id="sec-c"><h2 class="h6 ed-sec" id="t-c"><i class="bi bi-shield-check" aria-hidden="true"></i> C. Verification and messages</h2>
