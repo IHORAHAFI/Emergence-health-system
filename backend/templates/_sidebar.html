@@ -21,7 +21,6 @@
     {% if r != 'hospital' or user.is_superuser %}
     {% url 'patient_list' as u %}{% translate "Patients" as t %}{% include "_navlink.html" with href=u icon="bi-people" label=t names="|patient_list|patient_detail|" current=n %}
     {% url 'ambulances' as u %}{% translate "Ambulances" as t %}{% include "_navlink.html" with href=u icon="bi-truck-front" label=t names="|ambulances|ambulance_new|ambulance_edit|" current=n %}
-    {% url 'simulator' as u %}{% translate "IoT simulator (demo)" as t %}{% include "_navlink.html" with href=u icon="bi-cpu" label=t names="|simulator|" current=n %}
     {% endif %}
     {% url 'hospital_list' as u %}{% translate "Hospitals" as t %}{% include "_navlink.html" with href=u icon="bi-hospital" label=t names="|hospital_list|hospital_detail|hospital_edit|hospital_new|" current=n %}
     {% if user.hospital_id %}{% url 'hospital_capacity' as u %}{% translate "Bed capacity" as t %}{% include "_navlink.html" with href=u icon="bi-clipboard2-data" label=t names="|hospital_capacity|" current=n %}{% endif %}
