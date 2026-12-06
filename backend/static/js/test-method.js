@@ -24,7 +24,7 @@
       if (!open) { $('tm-choose').innerHTML = ''; $('tm-run').innerHTML = w.method ? `<p class="mb-0">Method used: ${E(w.method_label)}.</p>` : ''; return; }
       const tests = w.tests.map(t => `<li><b>${E(t.label)}</b>: ${t.devices.length ? 'your device: ' + t.devices.map(x => E(x.name)).join(', ') : '<span class="text-muted">' + E(t.note) + '</span>'}</li>`).join('');
       $('tm-choose').innerHTML = `<ul class="mb-2">${tests}</ul><fieldset><legend class="form-label fs-6">How do you want to measure?</legend>`
-        + w.methods.map(m => `<label class="d-block border rounded p-2 mb-1 ${m.available ? '' : 'em-disabled'}"><input type="radio" name="tm-m" value="${m.code}" ${m.available ? '' : 'disabled'} ${w.method === m.code ? 'checked' : ''}>
+        + w.methods.filter(m => m.available).map(m => `<label class="d-block border rounded p-2 mb-1 ${m.available ? '' : 'em-disabled'}"><input type="radio" name="tm-m" value="${m.code}" ${m.available ? '' : 'disabled'} ${w.method === m.code ? 'checked' : ''}>
             ${E(m.label)} <span class="badge text-bg-secondary">${E(m.source)}</span>${m.available ? '' : ' <span class="visually-hidden">Not available.</span><span class="small"> (not possible for this test)</span>'}
             ${m.app_only ? '<br><span class="small text-muted">Only in the mobile app (needs the phone camera and flashlight).</span>' : ''}</label>`).join('')
         + `</fieldset>${physicalDevices(w)}<button type="button" class="btn btn-primary mt-2" id="tm-go">${w.method ? 'Switch to this method' : 'Use this method'}</button>`;

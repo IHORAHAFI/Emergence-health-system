@@ -65,6 +65,18 @@ def test_data(request, ref):
 
 @login_required
 @require_POST
+def patient_test_complete(request, ref):
+    req = _own_request(request.user, ref)
+    try:
+        svc.complete_by_patient(req, request.user)
+        messages.success(request, "Your test is complete. Your results and advice are below.")
+    except svc.TestRequestError as e:
+        messages.error(request, str(e))
+    return redirect("patient_test_detail", ref=ref)
+
+
+@login_required
+@require_POST
 def patient_test_cancel(request, ref):
     req = _own_request(request.user, ref)
     try:

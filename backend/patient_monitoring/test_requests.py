@@ -169,13 +169,31 @@ def start(req, operator, scenario="normal", speed=1.0):
 
 def complete(req, operator):
     _require_operator(operator)
+    return _finish(req, operator, reviewer=operator)
+
+
+def complete_by_patient(req, patient):
+    """The patient ends their own running test once at least one value is stored. Results and the automatic
+    analysis are sent at once; the request is not marked as reviewed by staff."""
+    if req.patient_id != patient.id:
+        raise TestRequestError("You can only complete your own test.")
+    if req.status != R.Status.TESTING:
+        raise TestRequestError("Only a running test can be completed.")
+    req = _finish(req, patient, reviewer=None)
+    _tell_operators(req, f"Test completed by the patient - {req.reference}",
+                    f"{req.patient_code} completed {req.test_names}. The automatic analysis was sent to the patient.")
+    return req
+
+
+def _finish(req, user, reviewer):
     if req.status not in (R.Status.TESTING, R.Status.ACCEPTED):
         raise TestRequestError("Only accepted or running tests can be completed.")
     if not req.readings.exists():
         raise TestRequestError("No measurement has been recorded yet - run the test first.")
-    _stop_session(req, operator)
+    _stop_session(req, user)
     req.status, req.completed_at = R.Status.COMPLETED, timezone.now()
-    req.reviewed_by, req.reviewed_at = operator, timezone.now()
+    if reviewer is not None:
+        req.reviewed_by, req.reviewed_at = reviewer, timezone.now()
     req.save()
     latest = summary(req)
     text = "; ".join(f"{v['label']} {v['display']}" for v in latest.values())

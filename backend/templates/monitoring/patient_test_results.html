@@ -11,6 +11,10 @@
     <p class="subtitle">{% translate "Request" %} <b>{{ req.reference }}</b> · {% translate "asked for on" %} {{ req.requested_at|date:"d M Y H:i" }} · <span id="live-note" class="text-muted" aria-live="polite"></span></p></div>
   <div class="d-flex gap-2 align-items-center">
     <span id="status" class="status-pill fs-6" aria-hidden="true">-</span>
+    {% if user.role == 'patient' and req.status == 'testing' %}
+    <form method="post" action="{% url 'patient_test_complete' req.reference %}" id="complete-form" class="{% if not req.readings.exists %}d-none{% endif %}"
+          data-confirm="Finish this test now? Your results and advice will be shown right away.">{% csrf_token %}
+      <button class="btn btn-success btn-lg"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Complete my test" %}</button></form>{% endif %}
     {% if user.role == 'patient' and req.status in 'pending accepted' %}
     <form method="post" action="{% url 'patient_test_cancel' req.reference %}" data-confirm="Cancel this test request? You can request it again later.">{% csrf_token %}<button class="btn btn-outline-secondary">{% translate "Cancel this request" %}</button></form>{% endif %}
   </div>
@@ -43,8 +47,6 @@
 <div class="row g-3 mb-3" id="cards"></div>
 
 <div class="card mb-3 d-none" id="chart-card"><div class="card-header"><h2 class="h6 mb-0">{% translate "How your values changed" %}</h2></div><div class="card-body" style="height:260px"><canvas id="chart" role="img" aria-label="{% translate 'Chart of your measurements over time. The same values are listed in the table below.' %}"></canvas></div></div>
-<div class="card d-none" id="table-card"><div class="card-header d-flex justify-content-between"><h2 class="h6 mb-0">{% translate "All measurements" %}</h2><span class="small text-muted" id="count"></span></div>
-  <div class="table-responsive" style="max-height:380px" tabindex="0" role="region" aria-label="{% translate 'All measurements' %}"><table class="table table-sm"><thead><tr><th scope="col">{% translate "Time" %}</th><th scope="col">{% translate "Device" %}</th><th scope="col">{% translate "Measurement" %}</th><th scope="col">{% translate "Source" %}</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 {{ data|json_script:"initial-data" }}
 {% endblock %}
 {% block scripts %}
@@ -106,7 +108,8 @@ function render(d) {
       + `<p class="fw-semibold mt-3 mb-2"><i class="bi bi-calendar-check" aria-hidden="true"></i> ${E(adv.follow_up)}</p>`
       + `<p class="small text-muted mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> ${E(adv.note)}</p>`;
   }
-  ['chart-card', 'table-card'].forEach(id => document.getElementById(id).classList.toggle('d-none', !has));
+  document.getElementById('chart-card').classList.toggle('d-none', !has);
+  const cf = document.getElementById('complete-form'); if (cf) cf.classList.toggle('d-none', !(has && d.status === 'testing'));
   if (!has) return;
   const rows = [...d.readings].reverse();
   const fields = d.fields;
@@ -115,10 +118,6 @@ function render(d) {
   chart.data.labels = rows.map(r => new Date(r.at).toLocaleTimeString());
   chart.data.datasets.forEach((ds, i) => ds.data = rows.map(r => r[fields[i]]));
   chart.update();
-  document.getElementById('count').textContent = d.readings.length;
-  document.getElementById('rows').innerHTML = d.readings.map(r => `<tr><td class="small text-nowrap">${new Date(r.at).toLocaleString()}</td><td class="small">${E(r.device)}<br><span class="text-muted">${E(r.device_id)}</span></td>
-    <td class="small">${fields.filter(f => r[f] != null).map(f => `${NAMES[f]} ${r[f]} ${d.units[f]}`).join(' · ')}</td>
-    <td>${r.simulated ? `<span class="badge badge-sim">${T.sim}</span>` : `<span class="badge bg-primary">${T.real}</span>`}</td></tr>`).join('');
 }
 render(JSON.parse(document.getElementById('initial-data').textContent));
 App.live(async () => { const r = await fetch(DATA_URL, {credentials: 'same-origin'}); if (r.ok) render(await r.json()); },

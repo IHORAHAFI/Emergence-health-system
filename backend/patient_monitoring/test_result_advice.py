@@ -131,3 +131,31 @@ class AdvisorTests(Base):
         self.assertContains(r, "Paracetamol")
         self.client.force_login(self.b)
         self.assertNotEqual(self.client.get("/dashboard/results-analysis/").status_code, 200)
+
+
+class PatientCompleteTests(Base):
+    def test_patient_completes_own_running_test(self):
+        self.request_as(self.a, "temperature")
+        req = MedicalTestRequest.objects.get(patient=self.a)
+        sess = self.accept_and_start(req)
+        self.client.force_login(self.a)
+        url = f"/patient/tests/{req.reference}/complete/"
+        self.run_minutes(sess, 2)
+        self.assertContains(self.client.get(f"/patient/tests/{req.reference}/"), "Complete my test")
+        self.client.post(url)
+        req.refresh_from_db()
+        self.assertEqual(req.status, "completed")
+        self.assertIsNone(req.reviewed_by)
+        self.assertTrue(Notification.objects.filter(recipient=self.a, test_request=req,
+                                                    title__startswith="Advice on your results").exists())
+        page = self.client.get(f"/patient/tests/{req.reference}/")
+        self.assertNotContains(page, "All measurements")
+
+    def test_other_patient_cannot_complete(self):
+        self.request_as(self.a, "temperature")
+        req = MedicalTestRequest.objects.get(patient=self.a)
+        self.accept_and_start(req)
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.post(f"/patient/tests/{req.reference}/complete/").status_code, 404)
+        req.refresh_from_db()
+        self.assertEqual(req.status, "testing")

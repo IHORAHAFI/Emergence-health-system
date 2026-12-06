@@ -57,6 +57,7 @@ urlpatterns = [
     path("patient/tests/<str:ref>/", tests.patient_test_detail, name="patient_test_detail"),
     path("patient/tests/<str:ref>/data.json", tests.test_data, name="test_data"),
     path("patient/tests/<str:ref>/cancel/", tests.patient_test_cancel, name="patient_test_cancel"),
+    path("patient/tests/<str:ref>/complete/", tests.patient_test_complete, name="patient_test_complete"),
     path("dashboard/test-requests/", tests.test_request_list, name="test_requests"),
     path("dashboard/results-analysis/", tests.results_analysis, name="results_analysis"),
     path("dashboard/test-requests/feed.json", tests.operator_feed, name="operator_feed"),
