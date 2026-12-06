@@ -15,6 +15,7 @@
     {% url 'emergencies' as u %}{% translate "Emergency requests" as t %}{% include "_navlink.html" with href=u icon="bi-exclamation-triangle" label=t names="|emergencies|emergency_detail|" current=n %}
     {% if r != 'hospital' or user.is_superuser %}
     {% url 'test_requests' as u %}{% translate "Patient test requests" as t %}{% include "_navlink.html" with href=u icon="bi-clipboard2-pulse" label=t names="|test_requests|test_request_detail|sim_panel|" current=n badge=pending_tests badge_attr="data-pending-count" %}
+    {% url 'results_analysis' as u %}{% translate "Results analysis" as t %}{% include "_navlink.html" with href=u icon="bi-clipboard2-data" label=t names="|results_analysis|" current=n %}
     {% endif %}
     {% url 'vitals_board' as u %}{% translate "Vital signs" as t %}{% include "_navlink.html" with href=u icon="bi-activity" label=t names="|vitals_board|vitals_detail|" current=n %}
     {% url 'vitals_alerts' as u %}{% translate "Vital-sign alerts" as t %}{% include "_navlink.html" with href=u icon="bi-bell-fill" label=t names="|vitals_alerts|" current=n %}

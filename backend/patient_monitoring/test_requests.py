@@ -182,10 +182,10 @@ def complete(req, operator):
     simulated = req.readings.filter(source="simulated").exists()
     _tell_patient(req, "Your test results are ready", f"{req.reference} ({req.test_names}): {text}."
                   + (" These are SIMULATED demonstration values." if simulated else ""))
-    from . import result_advice
-    advice = result_advice.for_summary(latest, req.patient, simulated)
+    from . import clinical_advisor, result_advice
+    advice = clinical_advisor.analyze(req)
     if advice["items"]:
-        _tell_patient(req, f"Advice on your results: {advice['title']}", result_advice.as_text(advice))
+        _tell_patient(req, f"Advice on your results: {advice['title']}", clinical_advisor.as_text(advice))
         if advice["level"] == result_advice.URGENT and not simulated:
             _tell_operators(req, "Test result needs attention",
                             f"{req.reference}: {req.patient.get_full_name() or req.patient.username} - "
@@ -306,9 +306,8 @@ def as_dict(req, with_readings=True, limit=200):
          "completed_at": req.completed_at.isoformat() if req.completed_at else None,
          "summary": summary(req), "units": UNITS}
     if req.status == R.Status.COMPLETED:
-        from . import result_advice
-        d["advice"] = result_advice.for_summary(d["summary"], req.patient,
-                                                req.readings.filter(source="simulated").exists())
+        from . import clinical_advisor
+        d["advice"] = clinical_advisor.analyze(req)
     from . import test_methods
     d["workflow"] = test_methods.as_dict(req)
     session = getattr(req, "session", None)

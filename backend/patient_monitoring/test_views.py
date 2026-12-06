@@ -88,6 +88,23 @@ def operator_required(view):
 
 
 @operator_required
+def results_analysis(request):
+    """Staff overview: automatic analysis of every completed test, most serious first."""
+    from . import clinical_advisor
+    level = request.GET.get("level", "")
+    rows = []
+    for req in R.objects.filter(status="completed").select_related("patient", "patient__patient_profile")             .order_by("-completed_at")[:60]:
+        a = clinical_advisor.analyze(req)
+        if a.get("items") and (not level or a["level"] == level):
+            rows.append((req, a))
+    rows.sort(key=lambda t: -clinical_advisor.ORDER.index(t[1]["level"]))
+    counts = {}
+    for _, a in rows:
+        counts[a["level"]] = counts.get(a["level"], 0) + 1
+    return render(request, "monitoring/results_analysis.html", {"rows": rows, "level": level, "counts": counts})
+
+
+@operator_required
 def test_request_list(request):
     qs = R.objects.select_related("patient", "emergency", "assigned_operator")
     status = request.GET.get("status", "open")

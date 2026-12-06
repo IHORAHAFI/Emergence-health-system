@@ -117,7 +117,7 @@ def for_summary(summary, patient=None, simulated=False):
     docs = _articles([ARTICLE[i["key"]] for i in items if i["key"] in ARTICLE])
     for i in items:
         d = docs.get(ARTICLE.get(i["key"]))
-        i["article"] = ({"title": d.title, "source": d.source_name, "url": d.source_url,
+        i["article"] = ({"title": d.title, "source": d.source_name,  # no link: the patient gets plain advice only
                          "reviewed": d.review_status == "approved"} if d else None)
     level = max((i["level"] for i in items), key=LEVEL_ORDER.index)
     note = ("Automatic advice from the medical library - general information, not a diagnosis. "

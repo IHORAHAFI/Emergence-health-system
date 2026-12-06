@@ -93,12 +93,17 @@ function render(d) {
     const C = {normal: 'success', watch: 'info', see: 'warning', urgent: 'danger'};
     const I = {normal: 'bi-check-circle-fill', watch: 'bi-eye-fill', see: 'bi-person-badge', urgent: 'bi-exclamation-octagon-fill'};
     box.className = `card mb-3 border-2 border-${C[adv.level]}`;
+    const list = (title, icon, xs) => xs && xs.length ? `<h3 class="h6 mt-3 mb-1"><i class="bi ${icon}" aria-hidden="true"></i> ${title}</h3><ul class="mb-0">${xs.map(x => `<li>${E(x)}</li>`).join('')}</ul>` : '';
     document.getElementById('advice-body').innerHTML =
       `<p class="fs-5 fw-semibold text-${C[adv.level]} mb-2"><i class="bi ${I[adv.level]}" aria-hidden="true"></i> ${E(adv.title)}</p>`
       + (adv.level === 'urgent' ? `<a class="btn btn-danger mb-3" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {% translate "Ask for emergency help" %}</a>` : '')
       + '<ul class="list-unstyled mb-2">' + adv.items.map(i => `<li class="d-flex gap-2 mb-2"><i class="bi ${I[i.level]} text-${C[i.level]} mt-1" aria-hidden="true"></i><div>
-          <b>${E(i.label)} ${E(i.display)}</b> - ${E(i.meaning)}${i.level !== 'normal' ? ` <span>${E(i.action)}</span>` : ''}
-          ${i.article ? `<div class="small text-muted">Source: <a href="${E(i.article.url)}" target="_blank" rel="noopener">${E(i.article.source)}</a>${i.article.reviewed ? '' : ' (not yet reviewed by a clinician)'}</div>` : ''}</div></li>`).join('') + '</ul>'
+          <b>${E(i.label)} ${E(i.display)}</b> - ${E(i.meaning)}</div></li>`).join('') + '</ul>'
+      + (adv.patterns || []).map(p => `<div class="alert alert-${C[p.level]} py-2 mb-2"><b>${E(p.title)}.</b> ${E(p.why)}</div>`).join('')
+      + list('{% translate "What you can do" %}', 'bi-house-heart', adv.self_care)
+      + list('{% translate "Medicines" %}', 'bi-capsule', adv.medicines)
+      + list('{% translate "What a health worker may do" %}', 'bi-hospital', adv.health_worker)
+      + `<p class="fw-semibold mt-3 mb-2"><i class="bi bi-calendar-check" aria-hidden="true"></i> ${E(adv.follow_up)}</p>`
       + `<p class="small text-muted mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> ${E(adv.note)}</p>`;
   }
   ['chart-card', 'table-card'].forEach(id => document.getElementById(id).classList.toggle('d-none', !has));

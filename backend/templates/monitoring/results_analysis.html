@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Results analysis{% endblock %}
+{% block page_title %}Results analysis{% endblock %}
+{% block content %}
+<style>
+.ra-card{border:1px solid var(--bs-border-color);border-left:5px solid #adb5bd;border-radius:14px;padding:1rem;background:var(--bs-body-bg);height:100%}
+.ra-card.l-urgent{border-left-color:#b42318}.ra-card.l-see{border-left-color:#e8590c}.ra-card.l-watch{border-left-color:#1d6fd8}.ra-card.l-normal{border-left-color:#1e7b34}
+.ra-vals{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}
+.ra-vals span{border-radius:999px;padding:.15rem .6rem;font-size:.8rem;background:var(--bs-tertiary-bg)}
+.ra-vals .v-urgent{background:#fdecea;color:#b42318}.ra-vals .v-see{background:#fff4e5;color:#b45309}.ra-vals .v-watch{background:#e8f0fe;color:#1d4ed8}
+.ra-card h3{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--bs-secondary-color);margin:.7rem 0 .25rem}
+.ra-card ul{padding-left:1.1rem;margin:0;font-size:.88rem}
+</style>
+<p class="text-muted">Automatic analysis of every completed test: each value, the NEWS2 score, how the values changed during the test,
+  combinations of signs and the patient's record. The same recommendation is sent to the patient automatically. Decision support, not a diagnosis.</p>
+<div class="btn-group btn-group-sm mb-3" role="group" aria-label="Filter by level">
+  <a class="btn btn-outline-secondary {% if not level %}active{% endif %}" href="?">All</a>
+  <a class="btn btn-outline-danger {% if level == 'urgent' %}active{% endif %}" href="?level=urgent">Get help now</a>
+  <a class="btn btn-outline-warning {% if level == 'see' %}active{% endif %}" href="?level=see">See a health worker</a>
+  <a class="btn btn-outline-primary {% if level == 'watch' %}active{% endif %}" href="?level=watch">Keep an eye</a>
+  <a class="btn btn-outline-success {% if level == 'normal' %}active{% endif %}" href="?level=normal">Normal</a>
+</div>
+<div class="row g-3">
+{% for req, a in rows %}
+  <div class="col-lg-6"><article class="ra-card l-{{ a.level }}">
+    <div class="d-flex justify-content-between gap-2 flex-wrap">
+      <div><a class="fw-semibold" href="{% url 'test_request_detail' req.reference %}">{{ req.patient.get_full_name|default:req.patient.username }}</a>
+        <div class="small text-muted">{{ req.test_names }} · {{ req.completed_at|date:"d M H:i" }} · {{ req.reference }}{% if a.profile.age %} · {{ a.profile.age }} y{% endif %}</div></div>
+      <div class="text-end"><span class="badge {% if a.level == 'urgent' %}text-bg-danger{% elif a.level == 'see' %}text-bg-warning{% elif a.level == 'watch' %}text-bg-primary{% else %}text-bg-success{% endif %}">{{ a.title }}</span>
+        {% if a.simulated %}<br><span class="badge badge-sim mt-1">SIMULATED</span>{% endif %}
+        {% if a.news2.score is not None %}<div class="small text-muted mt-1">NEWS2 {{ a.news2.score }}{% if a.news2.partial %} (partial){% endif %}</div>{% endif %}</div>
+    </div>
+    <div class="ra-vals">{% for i in a.items %}<span class="v-{{ i.level }}" title="{{ i.meaning }}">{{ i.label }} {{ i.display }}</span>{% endfor %}</div>
+    {% if a.profile.conditions or a.profile.allergies %}<div class="small text-muted">{% if a.profile.conditions %}Conditions: {{ a.profile.conditions }}{% endif %}{% if a.profile.allergies %} · Allergies: {{ a.profile.allergies }}{% endif %}</div>{% endif %}
+    {% for p in a.patterns %}<div class="alert {% if p.level == 'urgent' %}alert-danger{% elif p.level == 'see' %}alert-warning{% else %}alert-info{% endif %} py-1 px-2 small mt-2 mb-0"><b>{{ p.title }}.</b> {{ p.why }}</div>{% endfor %}
+    {% if a.medicines %}<h3>Medicines</h3><ul>{% for x in a.medicines %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+    {% if a.self_care %}<h3>Self-care</h3><ul>{% for x in a.self_care %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+    {% if a.health_worker %}<h3>Health worker</h3><ul>{% for x in a.health_worker %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+    <p class="small fw-semibold mt-2 mb-0"><i class="bi bi-calendar-check" aria-hidden="true"></i> {{ a.follow_up }}</p>
+  </article></div>
+{% empty %}<div class="col-12"><div class="text-center text-muted p-5 border rounded-3"><i class="bi bi-clipboard2-data fs-2 d-block mb-2" aria-hidden="true"></i>No completed test results{% if level %} at this level{% endif %}.</div></div>{% endfor %}
+</div>
+{% endblock %}

@@ -59,3 +59,75 @@ class CompleteTests(Base):
         self.assertTrue(d["advice"]["items"])
         # simulated values never raise a staff alert about the patient's body
         self.assertFalse(Notification.objects.filter(test_request=req, title="Test result needs attention").exists())
+
+
+class AdvisorTests(Base):
+    """The analysis engine on real stored readings (manual entries, so not simulated)."""
+
+    def make(self, rows, allergies="", conditions=""):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import VitalSignReading
+        prof = self.a.patient_profile
+        prof.allergies, prof.chronic_conditions = allergies, conditions
+        prof.save()
+        req = MedicalTestRequest.objects.create(patient=self.a, tests=list(MedicalTestRequest.TESTS), status="completed")
+        now = timezone.now()
+        for n, values in enumerate(rows):
+            VitalSignReading.objects.create(test_request=req, patient=self.a, source="manual",
+                                            measured_at=now - timedelta(minutes=len(rows) - n), **values)
+        from . import clinical_advisor
+        return clinical_advisor.analyze(req)
+
+    NORMAL = {"temperature_c": 36.8, "heart_rate_bpm": 72, "spo2_pct": 98, "systolic_mmhg": 115, "diastolic_mmhg": 75,
+              "respiratory_rate": 15}
+
+    def test_normal_values(self):
+        a = self.make([self.NORMAL])
+        self.assertEqual(a["level"], "normal")
+        self.assertFalse(a["patterns"])
+        self.assertNotIn("http", str(a))  # no links anywhere
+
+    def test_fever_gives_paracetamol_and_malaria_test(self):
+        a = self.make([{**self.NORMAL, "temperature_c": 38.9, "heart_rate_bpm": 110}])
+        self.assertEqual(a["level"], "see")
+        self.assertIn("Your body may be fighting an infection", [p["title"] for p in a["patterns"]])
+        self.assertTrue(any("Paracetamol" in m for m in a["medicines"]))
+        self.assertTrue(any("malaria" in h for h in a["health_worker"]))
+
+    def test_paracetamol_allergy_is_respected(self):
+        a = self.make([{**self.NORMAL, "temperature_c": 38.9}], allergies="Paracetamol")
+        self.assertFalse(any(m.startswith("Paracetamol can") for m in a["medicines"]))
+        self.assertTrue(any("allergy to paracetamol" in m for m in a["medicines"]))
+
+    def test_sepsis_pattern_is_urgent(self):
+        a = self.make([{**self.NORMAL, "temperature_c": 39.2, "heart_rate_bpm": 125, "respiratory_rate": 24, "spo2_pct": 93}])
+        self.assertEqual(a["level"], "urgent")
+        self.assertIn("Signs of a serious infection", [p["title"] for p in a["patterns"]])
+
+    def test_persistent_high_blood_pressure_in_known_hypertension(self):
+        high = {**self.NORMAL, "systolic_mmhg": 152, "diastolic_mmhg": 96}
+        a = self.make([high, high, high], conditions="Hypertension")
+        titles = [p["title"] for p in a["patterns"]]
+        self.assertTrue(any("despite known high blood pressure" in t for t in titles))
+        self.assertTrue(any("Do not start, stop or double" in m for m in a["medicines"]))
+
+    def test_low_oxygen_with_asthma_mentions_inhaler(self):
+        a = self.make([{**self.NORMAL, "spo2_pct": 90, "respiratory_rate": 26}], conditions="asthma")
+        self.assertEqual(a["level"], "urgent")
+        self.assertTrue(any("inhaler" in m for m in a["medicines"]))
+
+    def test_no_prescription_medicine_is_suggested(self):
+        a = self.make([{**self.NORMAL, "temperature_c": 39.0, "systolic_mmhg": 160, "diastolic_mmhg": 100}])
+        text = " ".join(a["medicines"]).lower()
+        for word in ("amoxicillin", "artemether", "amlodipine", "take antibiotics"):
+            self.assertNotIn(word, text)
+
+    def test_admin_page(self):
+        self.make([{**self.NORMAL, "temperature_c": 39.0}])
+        self.client.force_login(self.op)
+        r = self.client.get("/dashboard/results-analysis/")
+        self.assertContains(r, "Results analysis")
+        self.assertContains(r, "Paracetamol")
+        self.client.force_login(self.b)
+        self.assertNotEqual(self.client.get("/dashboard/results-analysis/").status_code, 200)
