@@ -12,6 +12,7 @@
 .ed-pos{display:flex;gap:.7rem;align-items:flex-start;border:1px solid var(--bs-border-color);border-radius:12px;padding:.55rem .75rem;margin-bottom:.45rem}
 .ed-pos>.bi{font-size:1.15rem;margin-top:.1rem}
 .ed-vitals .list-group-item{border:1px solid var(--bs-border-color);border-radius:12px;margin-bottom:.45rem}
+#sec-b .map{height:460px}
 .ed-sec{font-weight:600;margin:.25rem 0 .6rem}
 .ed-avatar{flex:0 0 52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#e8f0fe;color:#1d4ed8;font-size:1.4rem;font-weight:700}
 .ed-tile{border:1px solid var(--bs-border-color);border-radius:12px;padding:.5rem .7rem;height:100%}
@@ -31,7 +32,7 @@
 <div class="em-page">
 <a href="{% url 'emergencies' %}">&larr; Emergency requests</a>
 <nav aria-label="Sections of this emergency" class="my-2">
-  <ul class="em-toc list-unstyled mb-0"><li><a href="#sec-status">Status</a></li><li><a href="#sec-a">A. Patient</a></li><li><a href="#sec-b">B. Location and vital signs</a></li><li><a href="#sec-c">C. Verification and messages</a></li><li><a href="#sec-d">D. Ambulance</a></li><li><a href="#sec-e">E. Earlier requests</a></li><li><a href="#sec-f">F. Activity</a></li></ul>
+  <ul class="em-toc list-unstyled mb-0"><li><a href="#sec-status">Status</a></li><li><a href="#sec-b">B. Location and vital signs</a></li><li><a href="#sec-a">A. Patient</a></li><li><a href="#sec-c">C. Verification and messages</a></li><li><a href="#sec-d">D. Ambulance</a></li><li><a href="#sec-e">E. Earlier requests</a></li><li><a href="#sec-f">F. Activity</a></li></ul>
 </nav>
 <div id="sit-announce" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 <section class="card p-3 my-2" id="sec-status" aria-labelledby="t-status">
@@ -54,32 +55,7 @@
 </section>
 
 <div class="row g-3">
-  <section class="col-lg-6" aria-labelledby="t-a" id="sec-a"><div class="card h-100"><h2 class="h6 card-header mb-0" id="t-a"><i class="bi bi-person-vcard" aria-hidden="true"></i> A. Patient and emergency</h2><div class="card-body p-3">
-    <div class="d-flex align-items-center gap-3 mb-3">
-      <div class="ed-avatar" aria-hidden="true">{{ em.patient_name|default:who|slice:":1"|upper }}</div>
-      <div class="flex-grow-1 min-w-0"><div class="fs-5 fw-semibold">{{ em.patient_name|default:who }}</div>
-        <div class="small text-muted">{{ em.age|default_if_none:"Age ?" }}{% if em.age is not None %} years{% endif %} · {{ em.gender|default:"gender ?" }}</div></div>
-      {% if phone %}<a class="btn btn-success" href="tel:{{ phone }}"><i class="bi bi-telephone-fill" aria-hidden="true"></i> {{ phone }}</a>{% endif %}
-    </div>
-    <div class="row g-2 mb-3">
-      <div class="col-6"><div class="ed-tile"><span>Service</span><b>{% if em.request_ambulance %}Ambulance{% endif %}{% if em.request_ambulance and em.request_medical_advice %} + {% endif %}{% if em.request_medical_advice %}Advice{% endif %}{% if not em.request_ambulance and not em.request_medical_advice %}—{% endif %}</b></div></div>
-      <div class="col-6"><div class="ed-tile"><span>Condition</span><b>{{ em.get_patient_condition_display }}</b></div></div>
-      <div class="col-6"><div class="ed-tile"><span>Pain</span><b>{{ em.pain_level }}/10</b></div></div>
-      <div class="col-6"><div class="ed-tile ed-blood"><span>Blood group</span><b>{{ p.blood_group|default:"—" }}</b></div></div>
-    </div>
-    {% if not em.conscious or em.breathing_difficulty or em.severe_bleeding or em.chest_pain or em.seizure or em.head_injury or em.pregnant %}<div class="mb-2">
-      {% if not em.conscious %}<span class="badge text-bg-danger">Not conscious</span>{% endif %}{% if em.breathing_difficulty %} <span class="badge text-bg-danger">Breathing difficulty</span>{% endif %}{% if em.severe_bleeding %} <span class="badge text-bg-danger">Severe bleeding</span>{% endif %}{% if em.chest_pain %} <span class="badge text-bg-danger">Chest pain</span>{% endif %}{% if em.seizure %} <span class="badge text-bg-danger">Seizure</span>{% endif %}{% if em.head_injury %} <span class="badge text-bg-danger">Head injury</span>{% endif %}{% if em.pregnant %} <span class="badge text-bg-warning">Pregnant</span>{% endif %}</div>{% endif %}
-    <dl class="ed-facts small mb-0">
-      {% if em.description %}<dt>What happened</dt><dd>{{ em.description }}</dd>{% endif %}
-      {% if em.symptoms %}<dt>Symptoms</dt><dd>{{ em.symptoms }}</dd>{% endif %}
-      {% if p.allergies %}<dt>Allergies</dt><dd>{{ p.allergies }}</dd>{% endif %}
-      {% if p.chronic_conditions %}<dt>Medical conditions</dt><dd>{{ p.chronic_conditions }}</dd>{% endif %}
-      {% if p.emergency_contact_name or p.emergency_contact_phone %}<dt>Emergency contact</dt><dd>{{ p.emergency_contact_name }} {% if p.emergency_contact_phone %}<a href="tel:{{ p.emergency_contact_phone }}">{{ p.emergency_contact_phone }}</a>{% endif %}</dd>{% endif %}
-    </dl>
-    {% if not em.description or not em.symptoms or not p.allergies or not p.chronic_conditions or not p.emergency_contact_phone %}<p class="small text-muted mb-0 mt-2"><i class="bi bi-dash-circle" aria-hidden="true"></i> Not provided:
-      {% if not em.description %}what happened · {% endif %}{% if not em.symptoms %}symptoms · {% endif %}{% if not p.allergies %}allergies · {% endif %}{% if not p.chronic_conditions %}medical conditions · {% endif %}{% if not p.emergency_contact_phone %}emergency contact{% endif %}</p>{% endif %}</div></div></section>
-
-  <section class="col-lg-6" aria-labelledby="t-b" id="sec-b"><div class="card h-100"><h2 class="h6 card-header mb-0" id="t-b"><i class="bi bi-geo-alt" aria-hidden="true"></i> B. Location and vital signs</h2><div class="card-body p-2">
+  <section class="col-12" aria-labelledby="t-b" id="sec-b"><div class="card h-100"><h2 class="h6 card-header mb-0" id="t-b"><i class="bi bi-geo-alt" aria-hidden="true"></i> B. Location and vital signs</h2><div class="card-body p-2">
     <div role="region" aria-label="Map. Everything on it is also written below the map." id="map-region">
       <div id="map" class="map" aria-describedby="map-help"></div></div>
     <p id="map-help" class="visually-hidden">Use the arrow keys to move the map and plus or minus to zoom.</p>
@@ -114,6 +90,32 @@
     <div class="d-flex flex-wrap gap-2 px-1 mt-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'vitals_detail' em.reference %}"><i class="bi bi-graph-up" aria-hidden="true"></i> History and charts</a></div>
     <details class="px-1 mt-2"><summary class="small">Live measurements</summary>{% include "dashboard/_measurements.html" with emergency=em level=3 %}</details>
   </div></div></section>
+
+  <section class="col-12" aria-labelledby="t-a" id="sec-a"><div class="card"><h2 class="h6 card-header mb-0" id="t-a"><i class="bi bi-person-vcard" aria-hidden="true"></i> A. Patient and emergency</h2><div class="card-body p-3">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <div class="ed-avatar" aria-hidden="true">{{ em.patient_name|default:who|slice:":1"|upper }}</div>
+      <div class="flex-grow-1 min-w-0"><div class="fs-5 fw-semibold">{{ em.patient_name|default:who }}</div>
+        <div class="small text-muted">{{ em.age|default_if_none:"Age ?" }}{% if em.age is not None %} years{% endif %} · {{ em.gender|default:"gender ?" }}</div></div>
+      {% if phone %}<a class="btn btn-success" href="tel:{{ phone }}"><i class="bi bi-telephone-fill" aria-hidden="true"></i> {{ phone }}</a>{% endif %}
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-6 col-md-3"><div class="ed-tile"><span>Service</span><b>{% if em.request_ambulance %}Ambulance{% endif %}{% if em.request_ambulance and em.request_medical_advice %} + {% endif %}{% if em.request_medical_advice %}Advice{% endif %}{% if not em.request_ambulance and not em.request_medical_advice %}—{% endif %}</b></div></div>
+      <div class="col-6 col-md-3"><div class="ed-tile"><span>Condition</span><b>{{ em.get_patient_condition_display }}</b></div></div>
+      <div class="col-6 col-md-3"><div class="ed-tile"><span>Pain</span><b>{{ em.pain_level }}/10</b></div></div>
+      <div class="col-6 col-md-3"><div class="ed-tile ed-blood"><span>Blood group</span><b>{{ p.blood_group|default:"—" }}</b></div></div>
+    </div>
+    {% if not em.conscious or em.breathing_difficulty or em.severe_bleeding or em.chest_pain or em.seizure or em.head_injury or em.pregnant %}<div class="mb-2">
+      {% if not em.conscious %}<span class="badge text-bg-danger">Not conscious</span>{% endif %}{% if em.breathing_difficulty %} <span class="badge text-bg-danger">Breathing difficulty</span>{% endif %}{% if em.severe_bleeding %} <span class="badge text-bg-danger">Severe bleeding</span>{% endif %}{% if em.chest_pain %} <span class="badge text-bg-danger">Chest pain</span>{% endif %}{% if em.seizure %} <span class="badge text-bg-danger">Seizure</span>{% endif %}{% if em.head_injury %} <span class="badge text-bg-danger">Head injury</span>{% endif %}{% if em.pregnant %} <span class="badge text-bg-warning">Pregnant</span>{% endif %}</div>{% endif %}
+    <dl class="ed-facts small mb-0">
+      {% if em.description %}<dt>What happened</dt><dd>{{ em.description }}</dd>{% endif %}
+      {% if em.symptoms %}<dt>Symptoms</dt><dd>{{ em.symptoms }}</dd>{% endif %}
+      {% if p.allergies %}<dt>Allergies</dt><dd>{{ p.allergies }}</dd>{% endif %}
+      {% if p.chronic_conditions %}<dt>Medical conditions</dt><dd>{{ p.chronic_conditions }}</dd>{% endif %}
+      {% if p.emergency_contact_name or p.emergency_contact_phone %}<dt>Emergency contact</dt><dd>{{ p.emergency_contact_name }} {% if p.emergency_contact_phone %}<a href="tel:{{ p.emergency_contact_phone }}">{{ p.emergency_contact_phone }}</a>{% endif %}</dd>{% endif %}
+    </dl>
+    {% if not em.description or not em.symptoms or not p.allergies or not p.chronic_conditions or not p.emergency_contact_phone %}<p class="small text-muted mb-0 mt-2"><i class="bi bi-dash-circle" aria-hidden="true"></i> Not provided:
+      {% if not em.description %}what happened · {% endif %}{% if not em.symptoms %}symptoms · {% endif %}{% if not p.allergies %}allergies · {% endif %}{% if not p.chronic_conditions %}medical conditions · {% endif %}{% if not p.emergency_contact_phone %}emergency contact{% endif %}</p>{% endif %}</div></div></section>
+
 
   <section class="col-lg-6" aria-labelledby="t-c" id="sec-c"><h2 class="h6 ed-sec" id="t-c"><i class="bi bi-shield-check" aria-hidden="true"></i> C. Verification and messages</h2>
     {% include "dashboard/_verification.html" with level=3 %}
