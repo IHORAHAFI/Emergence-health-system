@@ -61,7 +61,8 @@
         report('live', `Sharing live location (±${Math.round(body.accuracy)} m, sent ${new Date().toLocaleTimeString()})`);
         onPosition && onPosition(d.location);
       } catch (e) {
-        report('offline', 'No internet connection - your location will be sent again when the connection returns.');
+        report('offline', navigator.onLine ? 'Server not reachable right now - your location will be sent again in a moment.'
+                                           : 'No internet connection - your location will be sent again when the connection returns.');
       } finally { inFlight = false; }
     }
 

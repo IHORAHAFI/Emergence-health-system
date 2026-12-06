@@ -7,12 +7,21 @@
 </head>
 <body>
 <main class="box card p-4">
-  <h1 class="h4">{% translate "You are offline" %}</h1>
-  <p>{% translate "Requests cannot be sent without internet. In an emergency, call:" %}</p>
+  <h1 class="h4" id="off-title">{% translate "You are offline" %}</h1>
+  <p id="off-text">{% translate "Requests cannot be sent without internet. In an emergency, call:" %}</p>
   <a class="call" href="tel:{{ hotline }}">📞 {{ hotline }}</a>
   <p class="small mb-2">{% translate "Health information you opened before is still available:" %}</p>
   <a href="/medical/">{% translate "Diseases and conditions" %}</a>
   <p class="small text-muted mt-3 mb-0"><button onclick="location.reload()" class="btn btn-sm btn-primary">{% translate "Try again" %}</button></p>
 </main>
+<script>
+// The browser says it has a connection: the server is starting or busy, not the user's internet. Retry by itself.
+if (navigator.onLine) {
+  document.getElementById('off-title').textContent = "{% translate 'The server is starting...' %}";
+  document.getElementById('off-text').textContent = "{% translate 'Your internet is fine. The page will reload by itself in a few seconds. In an emergency, call:' %}";
+  document.title = "{% translate 'Starting' %} · Smart Medical Emergency";
+  setTimeout(() => location.reload(), 5000);
+}
+</script>
 </body>
 </html>

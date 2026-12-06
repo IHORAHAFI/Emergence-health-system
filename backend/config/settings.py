@@ -81,7 +81,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 # PostgreSQL when DB_NAME is set, otherwise SQLite for quick local development.
 if os.getenv("DATABASE_URL"):  # Render / hosted Postgres
     import dj_database_url
-    DATABASES = {"default": dj_database_url.parse(os.environ["DATABASE_URL"], conn_max_age=600)}
+    DATABASES = {"default": dj_database_url.parse(os.environ["DATABASE_URL"], conn_max_age=60, conn_health_checks=True)}
 elif os.getenv("DB_NAME"):
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.postgresql",

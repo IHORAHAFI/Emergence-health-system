@@ -3,7 +3,7 @@
  * health-information pages already visited, instead of a browser error page.
  * Privacy: only PUBLIC pages are cached (health information, offline page, static files).
  * Personal pages (dashboards, results, messages) and all API/POST requests are never stored. */
-const VERSION = 'v2';  // bump to drop old cached files
+const VERSION = 'v3';  // bump to drop old cached files
 const CACHE = `medemergency-${VERSION}`;
 const PRECACHE = ['/offline/', '/medical/', '/static/css/app.css', '/static/css/design-v2.css', '/static/js/app.js', '/static/img/icon.svg'];
 const PUBLIC = [/^\/medical\//, /^\/offline\/$/, /^\/static\//];
@@ -22,7 +22,9 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (req.mode === 'navigate') {                       // pages: network first, offline fallback
-    e.respondWith(fetch(req).then(res => {
+    // One failed request is often the server waking up or redeploying, not a lost connection: retry before giving up.
+    const retry = () => new Promise(r => setTimeout(r, 2500)).then(() => fetch(req));
+    e.respondWith(fetch(req).catch(retry).catch(retry).then(res => {
       if (isPublic && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => (isPublic ? caches.match(req) : Promise.resolve(null)).then(hit => hit || caches.match('/offline/'))));
