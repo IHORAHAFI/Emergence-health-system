@@ -272,7 +272,7 @@ def notifications_page(request):
     qs = Notification.objects.filter(q).select_related("emergency")
     if request.GET.get("channel"):
         qs = qs.filter(channel=request.GET["channel"])
-    page = Paginator(qs, 20).get_page(request.GET.get("page"))
+    page = Paginator(qs, 5).get_page(request.GET.get("page"))
     history = u.emergencies.order_by("-created_at")[:20] if u.role == "patient" else None  # patients: emergency history lives here
     return render(request, "portal/notifications.html", {"page": page, "unread": qs.filter(is_read=False).count(),
                                                          "history": history})
