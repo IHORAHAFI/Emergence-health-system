@@ -2,26 +2,75 @@
 {% block title %}Vital signs monitor{% endblock %}
 {% block page_title %}Vital signs monitor{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-  <h2 class="h3 mb-0"><i class="bi bi-activity"></i> Pre-arrival vital signs</h2>
+<style>
+.vb-stat{border:1px solid var(--bs-border-color);border-radius:14px;padding:.7rem 1rem}
+.vb-stat b{font-size:1.5rem;display:block;line-height:1.1}.vb-stat span{font-size:.8rem;color:var(--bs-secondary-color)}
+.vb-card{display:block;color:inherit;text-decoration:none;border:1px solid var(--bs-border-color);border-left:5px solid #adb5bd;border-radius:14px;padding:.9rem 1rem;background:var(--bs-body-bg);transition:box-shadow .15s}
+.vb-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.08);color:inherit}
+.vb-card.r-high{border-left-color:#b42318}.vb-card.r-medium{border-left-color:#e8590c}.vb-card.r-low_medium{border-left-color:#f59f00}.vb-card.r-low{border-left-color:#1e7b34}
+.vb-card.table-warning{box-shadow:0 0 0 3px rgba(245,159,0,.45)}
+.vb-score{flex:0 0 64px;text-align:center;border-radius:12px;background:var(--bs-tertiary-bg);padding:.35rem 0}
+.vb-score b{font-size:1.6rem;display:block;line-height:1}.vb-score small{font-size:.68rem;color:var(--bs-secondary-color)}
+.vb-vit{font-size:.95rem;font-weight:500;margin:.35rem 0}
+.vb-meta{font-size:.8rem;color:var(--bs-secondary-color);display:flex;flex-wrap:wrap;gap:.25rem .9rem}
+</style>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h2 class="h4 mb-0"><i class="bi bi-activity text-danger" aria-hidden="true"></i> Pre-arrival vital signs</h2>
   <span class="small" id="live"><span class="badge bg-secondary">connecting…</span></span>
 </div>
-<p class="small text-muted">Sorted by NEWS2 risk. NEWS2 is decision support for professional review - it is not a diagnosis. Home-device readings are often incomplete (partial score).</p>
+{% with total=rows|length %}
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-3"><div class="vb-stat"><b>{{ total }}</b><span>active emergencies</span></div></div>
+  <div class="col-6 col-md-3"><div class="vb-stat"><b class="text-danger">{{ urgent }}</b><span>medium or high risk</span></div></div>
+  <div class="col-6 col-md-3"><div class="vb-stat"><b>{{ with_vitals }}</b><span>with vital signs</span></div></div>
+  <div class="col-6 col-md-3"><div class="vb-stat"><b class="text-muted">{{ without_vitals }}</b><span>no readings yet</span></div></div>
+</div>
+{% endwith %}
 <div id="toast"></div>
-<div class="card" id="board-list" data-refresh><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
-  <tr><th>Emergency</th><th>Patient</th><th>Latest vitals</th><th>Measured</th><th>NEWS2</th><th>Risk</th><th>Hospital</th><th>Ambulance</th></tr>
-  {% for em, r in rows %}
-  <tr class="clickable" onclick="location='{% url 'vitals_detail' em.reference %}'" id="row-{{ em.reference }}">
-    <td class="small">{{ em.reference }}<br><span class="badge prio-{{ em.priority }}">{{ em.priority }}</span></td>
-    <td class="small">{{ em.patient.get_full_name|default:em.patient.username }}<br>{{ em.get_emergency_type_display }}</td>
-    <td class="small vit">{% include "monitoring/_vitals.html" %}{% if r %}{% if r.is_simulated %} <span class="badge badge-sim">SIMULATED</span>{% else %} <span class="badge bg-primary">REAL</span>{% endif %}{% endif %}</td>
-    <td class="small when">{% if r %}{{ r.measured_at|timesince }} ago{% endif %}</td>
-    <td class="score">{% if r.news2_score is not None %}<b>{{ r.news2_score }}</b>{% if r.news2_partial %}<small class="text-muted"> partial</small>{% endif %}{% else %}-{% endif %}</td>
-    <td class="risk">{% if r.risk %}<span class="badge risk-{{ r.risk }}">{{ r.risk_label }}</span>{% endif %}</td>
-    <td class="small">{{ em.assigned_hospital.name|default:"-" }}</td>
-    <td class="small">{{ em.assigned_ambulance.plate_number|default:"-" }}<br>{{ em.get_status_display }}</td>
-  </tr>{% empty %}<tr><td colspan="8" class="text-muted">No active emergencies.</td></tr>{% endfor %}
-</table></div></div>
+<div id="board-list" data-refresh>
+  <p class="small text-muted mb-2"><i class="bi bi-sort-down" aria-hidden="true"></i> Highest risk first. NEWS2 is decision support, not a diagnosis. "partial" = not all vital signs measured.</p>
+  <div class="row g-3 mb-4">
+  {% for em, r in rows %}{% if r %}
+    <div class="col-md-6 col-xl-4">
+    <a class="vb-card h-100 r-{{ r.risk }}" href="{% url 'vitals_detail' em.reference %}" id="row-{{ em.reference }}">
+      <div class="d-flex gap-3">
+        <div class="flex-grow-1 min-w-0">
+          <div class="fw-semibold text-truncate">{{ em.patient.get_full_name|default:em.patient.username }}</div>
+          <div class="small text-muted">{{ em.get_emergency_type_display }} · <span class="badge prio-{{ em.priority }}">{{ em.priority }}</span></div>
+        </div>
+        <div class="vb-score score">{% if r.news2_score is not None %}<b>{{ r.news2_score }}</b>{% if r.news2_partial %}<small> partial</small>{% endif %}{% else %}<b>-</b>{% endif %}</div>
+      </div>
+      <div class="vb-vit vit">{% include "monitoring/_vitals.html" %}{% if r.is_simulated %} <span class="badge badge-sim">SIMULATED</span>{% else %} <span class="badge bg-primary">REAL</span>{% endif %}</div>
+      <div class="mb-2 risk">{% if r.risk %}<span class="badge risk-{{ r.risk }}">{{ r.risk_label }}</span>{% endif %}</div>
+      <div class="vb-meta">
+        <span class="when"><i class="bi bi-clock" aria-hidden="true"></i> {{ r.measured_at|timesince }} ago</span>
+        <span><i class="bi bi-flag" aria-hidden="true"></i> {{ em.get_status_display }}</span>
+        {% if em.assigned_ambulance %}<span><i class="bi bi-truck-front" aria-hidden="true"></i> {{ em.assigned_ambulance.plate_number }}</span>{% endif %}
+        {% if em.assigned_hospital %}<span class="text-truncate"><i class="bi bi-hospital" aria-hidden="true"></i> {{ em.assigned_hospital.name }}</span>{% endif %}
+        <span>{{ em.reference }}</span>
+      </div>
+    </a></div>
+  {% endif %}{% endfor %}
+  {% if not with_vitals %}<div class="col-12"><div class="text-center text-muted p-4 border rounded-3"><i class="bi bi-heart-pulse fs-2 d-block mb-1" aria-hidden="true"></i>No vital signs received yet.</div></div>{% endif %}
+  </div>
+
+  {% if without_vitals %}
+  <details class="card">
+    <summary class="card-header">Waiting for vital signs ({{ without_vitals }})</summary>
+    <ul class="list-group list-group-flush">
+    {% for em, r in rows %}{% if not r %}
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2" id="row-{{ em.reference }}">
+        <a class="fw-semibold" href="{% url 'vitals_detail' em.reference %}">{{ em.patient.get_full_name|default:em.patient.username }}</a>
+        <span class="small text-muted">{{ em.get_emergency_type_display }}</span>
+        <span class="badge prio-{{ em.priority }}">{{ em.priority }}</span>
+        <span class="small text-muted ms-auto">{{ em.get_status_display }}{% if em.assigned_ambulance %} · {{ em.assigned_ambulance.plate_number }}{% endif %} · {{ em.reference }}</span>
+        <span class="d-none vit"></span><span class="d-none when"></span><span class="d-none score"></span><span class="d-none risk"></span>
+      </li>
+    {% endif %}{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -35,7 +84,7 @@ function connect() {
     const bad = (r.alerts || []).filter(a => a.severity === 'red' || a.severity === 'amber');
     if (bad.length) document.getElementById('toast').insertAdjacentHTML('afterbegin',
       `<div class="alert alert-danger alert-dismissible small"><b>${App.esc(d.emergency)}</b>: ${bad.map(a => App.esc(a.explanation)).join('; ')}<button class="btn-close" data-bs-dismiss="alert"></button></div>`);
-    if (!row) return App.refresh();
+    if (!row || !row.classList.contains('vb-card')) return App.refresh();
     row.querySelector('.vit').innerText = [r.temperature_c != null && `${r.temperature_c}°C`, r.heart_rate_bpm && `HR ${r.heart_rate_bpm}`,
       r.spo2_pct && `SpO₂ ${r.spo2_pct}%`, r.systolic_mmhg && `BP ${r.systolic_mmhg}/${r.diastolic_mmhg}`].filter(Boolean).join(' · ') + (r.simulated ? ' (SIMULATED)' : ' (REAL)');
     row.querySelector('.when').innerText = 'just now';

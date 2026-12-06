@@ -68,7 +68,10 @@ def board(request):
     order = {r: i for i, r in enumerate(reversed(clinical.RISK_ORDER))}
     rows.sort(key=lambda t: (order.get(t[1].risk if t[1] else "none", 9), -t[0].id))
     services.audit(request.user, None, "vitals_board_viewed", request=request)
-    return render(request, "monitoring/board.html", {"rows": rows, "labels": clinical.RISK_LABEL})
+    with_vitals = sum(1 for _, r in rows if r)
+    urgent = sum(1 for _, r in rows if r and r.risk in ("medium", "high"))
+    return render(request, "monitoring/board.html", {"rows": rows, "labels": clinical.RISK_LABEL, "with_vitals": with_vitals,
+                                                     "without_vitals": len(rows) - with_vitals, "urgent": urgent})
 
 
 def _alerts_for(user):
