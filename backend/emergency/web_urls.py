@@ -16,6 +16,7 @@ urlpatterns = [
     path("users/<int:pk>/action/", admin_views.user_action, name="user_action"),
     path("patients/", admin_views.patient_list, name="patient_list"),
     path("patients/<int:pk>/", admin_views.patient_detail, name="patient_detail"),
+    path("patients/<int:pk>/series.json", web_views.patient_series, name="patient_series"),
     path("activity/", admin_views.activity_log, name="activity_log"),
     # kept for old bookmarks; the main login is /accounts/login/
     path("login/", auth_views.LoginView.as_view(template_name="portal/login.html")),

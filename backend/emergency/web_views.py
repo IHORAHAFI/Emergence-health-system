@@ -486,6 +486,17 @@ def verification_feed(request, pk):
     return JsonResponse(verification.for_staff(get_object_or_404(_scope(request.user), pk=pk)))
 
 
+@dispatch_required
+def patient_series(request, pk):
+    """Graph data of one patient's readings (operators and admins), same as the patient's own My devices graphs."""
+    from django.http import JsonResponse
+    from patient_monitoring import my_devices, services as mon
+    p = get_object_or_404(User, pk=pk, role="patient")
+    mon.audit(request.user, None, "patient_readings_viewed", f"patient={p.pk}", request)
+    return JsonResponse({"series": my_devices.series(p, days=int(request.GET.get("days") or 7) if
+                                                     (request.GET.get("days") or "7").isdigit() else 7)})
+
+
 @staff_required
 def situation_feed(request, pk):
     from django.http import JsonResponse

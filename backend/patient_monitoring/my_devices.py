@@ -116,6 +116,7 @@ def overview(patient):
                                                          "unit": r.unit}],
             "source": "SIMULATED" if r.is_simulated else "MEASURED", "device": r.device.name or r.device.device_id,
             "risk": ""} for r in SensorReading.objects.filter(patient=patient, status="VALID").select_related("device")[:30]],
+        "series": series(patient),
         "server_time": now.isoformat(),
     }
 
@@ -202,6 +203,28 @@ def unpair(patient, device_id):
     if not n:
         raise DeviceError("Device not found.")
     services.audit(patient, None, "device_unpaired", device_id)
+
+
+SERIES_FIELDS = ("heart_rate_bpm", "spo2_pct", "temperature_c", "systolic_mmhg", "diastolic_mmhg", "respiratory_rate")
+USB_FIELD = {"heart_rate": "heart_rate_bpm", "spo2": "spo2_pct", "temperature": "temperature_c"}
+
+
+def series(patient, days=7, limit=400):
+    """Every stored reading of one patient for the graphs, oldest first: real values only, each with its source."""
+    since = timezone.now() - timedelta(days=days)
+    rows = []
+    for r in (VitalSignReading.objects.filter(patient=patient, measured_at__gte=since).select_related("device")
+              .order_by("-measured_at")[:limit]):
+        vals = {f: float(getattr(r, f)) for f in SERIES_FIELDS if getattr(r, f) is not None}
+        if vals:
+            rows.append({"at": r.measured_at.isoformat(), "source": _source(r), **vals,
+                         "device": r.device.name if r.device else ""})
+    for r in (SensorReading.objects.filter(patient=patient, status="VALID", measured_at__gte=since)
+              .select_related("device").order_by("-measured_at")[:limit]):
+        rows.append({"at": r.measured_at.isoformat(), "source": "SIMULATED" if r.is_simulated else "MEASURED",
+                     USB_FIELD[r.sensor_type]: float(r.value), "device": r.device.name or r.device.device_id})
+    rows.sort(key=lambda x: x["at"])
+    return rows[-limit:]
 
 
 def choice_state(patient):

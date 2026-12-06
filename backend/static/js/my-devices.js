@@ -77,7 +77,8 @@
     catch (e) { say('vk-msg', e.message); b.disabled = false; }
   };
 
-  async function refresh() { data = await api('devices/'); render(); renderVirtual(); }
+  const graphs = window.VitalsCharts ? VitalsCharts.attach($('vc-box')) : null;
+  async function refresh() { data = await api('devices/'); render(); renderVirtual(); if (graphs) graphs.update(data.series); }
 
   // ------------------------------------------------ consent
   $('dev-consent-on').onclick = async () => { try { await api('home-monitoring/consent/', 'POST'); say('dev-consent-msg', 'Sharing is on.', true); await refresh(); } catch (e) { say('dev-consent-msg', e.message); } };

@@ -330,3 +330,37 @@ class DeviceChoiceAfterAcceptTests(TestCase):
         tr.accept(req, self.op)
         page = self.client.get(reverse("patient_test_detail", args=[req.reference]))
         self.assertContains(page, "Start my test")  # the method choice for this test (test_methods.py)
+
+
+class GraphDataTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_data", verbosity=0)
+
+    def setUp(self):
+        self.p1, self.p2 = User.objects.get(username="patient1"), User.objects.get(username="patient2")
+        self.op = User.objects.get(username="operator")
+        proactive.give_home_consent(self.p1)
+        my_devices.register_bluetooth(self.p1, DEV)
+        proactive.record_home_reading(self.p1, {"heart_rate_bpm": 71}, "bluetooth", DEV)
+        proactive.record_home_reading(self.p1, {"systolic_mmhg": 124, "diastolic_mmhg": 81}, "manual", None, entered_by=self.p1)
+
+    def test_series_has_values_and_sources_oldest_first(self):
+        s = my_devices.series(self.p1)
+        self.assertEqual([r["source"] for r in s], ["MEASURED", "MANUAL"])
+        self.assertEqual((s[0]["heart_rate_bpm"], s[1]["systolic_mmhg"], s[1]["diastolic_mmhg"]), (71.0, 124.0, 81.0))
+        self.assertNotIn("temperature_c", s[0])  # nothing invented for what was not measured
+        api = APIClient()
+        api.force_authenticate(self.p1)
+        self.assertEqual(len(api.get("/api/devices/").data["series"]), 2)
+        api.force_authenticate(self.p2)
+        self.assertEqual(api.get("/api/devices/").data["series"], [])  # never another patient's readings
+
+    def test_staff_graph_endpoint_permissions(self):
+        url = reverse("patient_series", args=[self.p1.pk])
+        self.client.force_login(self.op)
+        self.assertEqual(len(self.client.get(url).json()["series"]), 2)
+        self.assertContains(self.client.get(reverse("patient_detail", args=[self.p1.pk])), "vitals-charts")
+        for name in ("patient2", "chuk_staff"):
+            self.client.force_login(User.objects.get(username=name))
+            self.assertEqual(self.client.get(url).status_code, 403, name)

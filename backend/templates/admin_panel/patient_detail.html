@@ -28,4 +28,10 @@
     {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">No emergencies.</td></tr>{% endfor %}
   </tbody></table></div></div></div>
 </div>
+<section class="card mt-3" aria-labelledby="pd-graphs"><div class="card-body p-3">
+  <h2 class="h6" id="pd-graphs"><i class="bi bi-graph-up" aria-hidden="true"></i> Readings over the last 7 days (all sources, labelled)</h2>
+  <div id="vc-box"></div></div></section>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'js/vitals-charts.js' %}"></script>
+<script>VitalsCharts.fetching(document.getElementById('vc-box'), "{% url 'patient_series' p.pk %}");</script>
 {% endblock %}
