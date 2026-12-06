@@ -33,24 +33,23 @@
       <div id="eta" class="mb-2"></div>
       <div id="amb" class="small"></div>
       <div id="hosp" class="small mt-1"></div>
-      <div class="border rounded p-2 mt-2"><div class="small fw-semibold mb-1"><i class="bi bi-truck-front"></i> Ambulance journey <span class="badge badge-sim">SIMULATED</span></div>
+      <div class="border rounded p-2 mt-2 d-none" id="journey-box"><div class="small fw-semibold mb-1"><i class="bi bi-truck-front"></i> Ambulance journey <span class="badge badge-sim">SIMULATED</span></div>
         <div id="journey-panel" aria-live="polite"><span class="small text-muted">Loading...</span></div></div>
       <div class="border rounded p-2 mt-2" id="loc-box">
         <div class="d-flex align-items-center gap-2 flex-wrap"><b class="small">{% if user.role == 'patient' %}My location{% else %}Patient location{% endif %}:</b> <span id="loc-badge"></span></div>
         {% if user.role == 'patient' and em.is_active %}
-        <p class="small mb-1 mt-1" id="loc-why">Sharing your live GPS position helps the ambulance find you if you move. It is shared only with the
-          emergency team for this request, only while this page is open, and stops when the emergency ends.</p>
+        <p class="small text-muted mb-1 mt-1" id="loc-why">Helps the ambulance find you. Only your emergency team sees it.</p>
         <div class="small fw-semibold" id="loc-share-status" role="status" aria-live="polite"></div>
         <button type="button" class="btn btn-sm btn-primary mt-1" id="loc-start"><i class="bi bi-geo-alt-fill"></i> Share my live location</button>
         <button type="button" class="btn btn-sm btn-outline-secondary mt-1 d-none" id="loc-stop">Stop sharing</button>
         {% endif %}
       </div>
-      {% if user.role == 'patient' and em.is_active %}<a class="btn btn-sm btn-outline-danger mt-2" href="{% url 'vitals_measure' em.reference %}"><i class="bi bi-activity"></i> Send my vital signs to the medical team</a>{% endif %}
-      <div class="small text-muted mt-2">Updates automatically every 5 seconds. Call {{ hotline }} if your condition gets worse.</div>
+      {% if user.role == 'patient' and em.is_active %}<a class="btn btn-sm btn-outline-danger mt-2" href="{% url 'vitals_measure' em.reference %}"><i class="bi bi-activity"></i> Send my vital signs</a>{% endif %}
+      <div class="small text-muted mt-2">Feeling worse? Call <a href="tel:{{ hotline }}">{{ hotline }}</a>.</div>
     </div>
-    <div class="card"><div class="card-header">Recommended hospitals (AI decision support)</div>
-      <ul class="list-group list-group-flush" id="recs"></ul></div>
-    <div class="card mt-3"><div class="card-header">Timeline</div><ul class="list-unstyled p-3 mb-0 timeline" id="logs"></ul></div>
+    <details class="card mb-3"{% if user.role != 'patient' %} open{% endif %}><summary class="card-header">Nearby hospitals</summary>
+      <ul class="list-group list-group-flush" id="recs"></ul></details>
+    <details class="card"{% if user.role != 'patient' %} open{% endif %}><summary class="card-header">What happened so far</summary><ul class="list-unstyled p-3 mb-0 timeline" id="logs"></ul></details>
   </div>
 </div>
 {% endblock %}
@@ -78,9 +77,10 @@ async function refresh() {
     ? `<span class="fs-5">ETA ~ <b>${Math.round(d.eta_minutes)}</b> min</span> <span class="small text-muted">(estimate)</span>` : '';
   document.getElementById('amb').innerHTML = d.ambulance
     ? `<i class="bi bi-truck-front"></i> Ambulance <b>${E(d.ambulance.plate)}</b> · ${E(d.ambulance.type)} · ${E(d.ambulance.status)}${d.ambulance.phone ? ` · <a href="tel:${E(d.ambulance.phone)}">${E(d.ambulance.phone)}</a>` : ''}`
-    : '<span class="text-warning"><i class="bi bi-hourglass-split"></i> Waiting for an available ambulance. Operators have been alerted.</span>';
+    : '<span class="text-warning"><i class="bi bi-hourglass-split"></i> Finding an ambulance for you...</span>';
   document.getElementById('hosp').innerHTML = d.hospital ? `<i class="bi bi-hospital"></i> Destination: <b>${E(d.hospital.name)}</b>` : '';
   document.getElementById('sim-note').innerText = d.ambulance && d.ambulance.simulated ? 'Ambulance position is SIMULATED for this demonstration - not real GPS.' : (d.ambulance ? 'Ambulance position from crew device GPS.' : '');
+  document.getElementById('journey-box').classList.toggle('d-none', !(window.jm && window.jm.state));
   const patient = showPatient(d.patient_location);
   const jOn = window.jm && window.jm.state;  // a SIMULATED journey draws its own ambulance, routes and hospitals
   if (jOn) { [ambM, line, hospM].forEach(x => x && map.removeLayer(x)); ambM = line = hospM = null; }
@@ -94,10 +94,10 @@ async function refresh() {
   if (!fitted) { const pts = [patient, d.ambulance && d.ambulance.pos, d.hospital && d.hospital.pos].filter(Boolean);
     if (pts.length > 1) map.fitBounds(pts, {padding: [40, 40]}); else if (pts.length) map.setView(pts[0], 15); fitted = true; }
   document.getElementById('recs').innerHTML = (d.recommendations || []).map(h =>
-    `<li class="list-group-item small"><b>${E(h.name)}</b> · ${h.distance_km} km<br><span class="text-muted">${(h.reasons || []).map(E).join(' · ')}</span></li>`).join('')
-    || '<li class="list-group-item small text-muted">No recommendation available (AI unavailable or no hospital in range). Responders will choose.</li>';
+    `<li class="list-group-item small"><b>${E(h.name)}</b> · ${h.distance_km} km{% if user.role != 'patient' %}<br><span class="text-muted">${(h.reasons || []).map(E).join(' · ')}</span>{% endif %}</li>`).join('')
+    || '<li class="list-group-item small text-muted">No suggestion yet. The team will choose.</li>';
   document.getElementById('logs').innerHTML = d.logs.map(l =>
-    `<li class="mb-2"><b>${E(l.status)}</b> <span class="text-muted small">${new Date(l.at).toLocaleTimeString()}</span><br><span class="small">${E(l.note)}</span></li>`).join('');
+    `<li class="mb-2 small"><span class="text-muted">${new Date(l.at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span> ${E(l.note)}</li>`).join('');
 }
 refresh(); setInterval(refresh, 5000);
 window.jm = JourneyMap.attach(map, {url: "/api/journeys/by-emergency/{{ em.reference|escapejs }}/",
