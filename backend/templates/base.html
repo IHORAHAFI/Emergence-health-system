@@ -27,7 +27,6 @@
     <header class="topbar">
       <button class="btn btn-sm btn-light d-lg-none" type="button" aria-label="{% translate 'Open menu' %}" aria-controls="sidebar" onclick="document.body.classList.toggle('sidebar-open')"><i class="bi bi-list fs-5" aria-hidden="true"></i> <span class="d-none d-sm-inline">{% translate "Menu" %}</span></button>
       <div class="ms-auto d-flex align-items-center gap-2 flex-wrap justify-content-end">
-        <a class="btn btn-sm call-btn" href="tel:{{ hotline }}"><i class="bi bi-telephone-fill" aria-hidden="true"></i> {% translate "Call" %} {{ hotline }}</a>
         {% if user.is_superuser or user.role == 'operator' or user.role == 'admin' %}
         <a class="btn btn-sm btn-light position-relative" href="{% url 'test_requests' %}"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i><span class="visually-hidden">{% translate "Patient test requests" %}</span><span id="op-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger{% if not pending_tests %} d-none{% endif %}">{{ pending_tests }}<span class="visually-hidden"> {% translate "waiting" %}</span></span></a>
         <button type="button" class="btn btn-sm btn-light" id="op-sound" aria-pressed="false"><i class="bi bi-volume-mute" aria-hidden="true"></i><span class="visually-hidden">{% translate "Notification sound" %}</span></button>
@@ -51,7 +50,6 @@
         <li class="nav-item"><a class="nav-link" href="{% url 'assistant' %}">{% translate "Health questions" %}</a></li>
       </ul>
       <div class="d-flex gap-2 flex-wrap align-items-center">
-        <a class="btn btn-sm call-btn" href="tel:{{ hotline }}"><i class="bi bi-telephone-fill" aria-hidden="true"></i> {% translate "Call" %} {{ hotline }}</a>
         {% include "_language.html" %}
         <a class="btn btn-outline-primary btn-sm" href="{% url 'login' %}">{% translate "Log in" %}</a>
         <a class="btn btn-primary btn-sm" href="{% url 'register' %}">{% translate "Create account" %}</a>
