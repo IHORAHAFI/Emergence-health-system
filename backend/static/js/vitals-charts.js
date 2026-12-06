@@ -20,7 +20,7 @@
 
   function build(container) {
     container.innerHTML = `<p class="small text-muted mb-2" id="vc-key">Point shape shows the source:
-      ● measured by a device · ▲ SIMULATED · ■ typed in by hand · ◆ phone camera estimate. Hover a point for details.</p>
+      ● measured by a device · ▲ SIMULATED · ■ typed in by hand · ◆ phone camera estimate. Hover or tap a point for the exact value and time.</p>
       <div class="row g-3">${CHARTS.map(c => `<div class="col-md-6 d-none" data-vc="${c.key}"><figure class="border rounded p-2 mb-0">
         <figcaption class="fw-semibold small mb-1">${c.title} <span class="text-muted fw-normal">(${c.unit})</span><span class="float-end text-muted fw-normal" data-vc-last></span></figcaption>
         <div style="height:190px"><canvas role="img" aria-label="${c.title} over time"></canvas></div></figure></div>`).join('')}</div>

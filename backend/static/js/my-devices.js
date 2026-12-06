@@ -33,7 +33,7 @@
     };
     $('dev-list').innerHTML = (own.map(card).join('') || '<li>No devices yet. Connect one below.</li>')
       + (demo.length ? `<li><details class="mt-2"><summary>Demonstration devices (${demo.length}, SIMULATED)</summary><ul class="list-unstyled mt-2">${demo.map(card).join('')}</ul></details></li>` : '');
-    $('dev-hist').innerHTML = data.history.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40).map(r =>
+    if ($('dev-hist')) $('dev-hist').innerHTML = data.history.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40).map(r =>
       `<tr><td>${t(r.at)}</td><td>${r.values.map(v => `${E(v.label)} ${E(v.value)} ${E(v.unit)}`).join(', ')}</td><td>${E(r.device)}</td><td>${E(r.source)}</td></tr>`).join('')
       || '<tr><td colspan="4">No readings yet.</td></tr>';
     if (data.pairing && !$('dev-pair-out').dataset.code) $('dev-pair-out').innerHTML = `<p class="mt-2">Waiting for board ${E(data.pairing.device_id)} to pair (code valid until ${t(data.pairing.expires)}).</p>`;
