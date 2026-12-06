@@ -99,8 +99,11 @@ function render(d) {
     document.getElementById('advice-body').innerHTML =
       `<p class="fs-5 fw-semibold text-${C[adv.level]} mb-2"><i class="bi ${I[adv.level]}" aria-hidden="true"></i> ${E(adv.title)}</p>`
       + (adv.level === 'urgent' ? `<a class="btn btn-danger mb-3" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {% translate "Ask for emergency help" %}</a>` : '')
-      + '<ul class="list-unstyled mb-2">' + adv.items.map(i => `<li class="d-flex gap-2 mb-2"><i class="bi ${I[i.level]} text-${C[i.level]} mt-1" aria-hidden="true"></i><div>
-          <b>${E(i.label)} ${E(i.display)}</b> - ${E(i.meaning)}</div></li>`).join('') + '</ul>'
+      + (adv.measurements || []).map(m => `<div class="border rounded-3 p-3 mb-2 border-${C[m.level]}">
+          <div class="d-flex justify-content-between flex-wrap gap-2"><b><i class="bi ${I[m.level]} text-${C[m.level]}" aria-hidden="true"></i> ${E(m.name)}: ${E(m.value)}</b>
+            <span class="badge text-bg-${C[m.level]}">${E(m.level_title)}</span></div>
+          <p class="mb-1 mt-1">${m.analysis.map(E).join(' ')}</p>
+          <p class="mb-0 fw-semibold"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i> ${E(m.recommendation)}</p></div>`).join('')
       + (adv.patterns || []).map(p => `<div class="alert alert-${C[p.level]} py-2 mb-2"><b>${E(p.title)}.</b> ${E(p.why)}</div>`).join('')
       + list('{% translate "What you can do" %}', 'bi-house-heart', adv.self_care)
       + list('{% translate "Medicines" %}', 'bi-capsule', adv.medicines)

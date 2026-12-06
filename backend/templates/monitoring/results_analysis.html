@@ -31,6 +31,7 @@
         {% if a.news2.score is not None %}<div class="small text-muted mt-1">NEWS2 {{ a.news2.score }}{% if a.news2.partial %} (partial){% endif %}</div>{% endif %}</div>
     </div>
     <div class="ra-vals">{% for i in a.items %}<span class="v-{{ i.level }}" title="{{ i.meaning }}">{{ i.label }} {{ i.display }}</span>{% endfor %}</div>
+    {% for m in a.measurements %}<div class="small mt-2"><b>{{ m.name }} {{ m.value }}</b> <span class="text-muted">({{ m.level_title }})</span><br>{{ m.analysis|join:" " }}<br><i class="bi bi-arrow-right-circle" aria-hidden="true"></i> {{ m.recommendation }}</div>{% endfor %}
     {% if a.profile.conditions or a.profile.allergies %}<div class="small text-muted">{% if a.profile.conditions %}Conditions: {{ a.profile.conditions }}{% endif %}{% if a.profile.allergies %} · Allergies: {{ a.profile.allergies }}{% endif %}</div>{% endif %}
     {% for p in a.patterns %}<div class="alert {% if p.level == 'urgent' %}alert-danger{% elif p.level == 'see' %}alert-warning{% else %}alert-info{% endif %} py-1 px-2 small mt-2 mb-0"><b>{{ p.title }}.</b> {{ p.why }}</div>{% endfor %}
     {% if a.medicines %}<h3>Medicines</h3><ul>{% for x in a.medicines %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}

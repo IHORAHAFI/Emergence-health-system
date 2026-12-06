@@ -159,3 +159,60 @@ class PatientCompleteTests(Base):
         self.assertEqual(self.client.post(f"/patient/tests/{req.reference}/complete/").status_code, 404)
         req.refresh_from_db()
         self.assertEqual(req.status, "testing")
+
+
+class MeasurementAnalysisTests(AdvisorTests):
+    """Each recommendation must follow the patient's own numbers."""
+
+    def texts(self, a):
+        return [" ".join(m["analysis"]) + m["recommendation"] for m in a["measurements"]]
+
+    def test_different_temperatures_give_different_text(self):
+        seen = set()
+        for t in (35.5, 36.8, 37.7, 38.4, 39.4, 40.4):
+            a = self.make([{"temperature_c": t}])
+            m = a["measurements"][0]
+            self.assertIn(f"{t:.1f}", m["value"])
+            seen.add(m["recommendation"])
+        self.assertEqual(len(seen), 6)
+
+    def test_statistics_and_trend_use_the_readings(self):
+        a = self.make([{"temperature_c": v} for v in (37.0, 37.2, 37.6, 38.1, 38.5, 38.9)])
+        m = a["measurements"][0]
+        txt = " ".join(m["analysis"])
+        self.assertIn("Over 6 readings it was between 37.0 and 38.9", txt)
+        self.assertIn("rose during the test", txt)
+        self.assertIn("4 of 6 readings were outside the usual range", txt)
+
+    def test_compares_with_previous_test(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        self.make([{"temperature_c": 38.6}])
+        MedicalTestRequest.objects.filter(patient=self.a).update(completed_at=timezone.now() - timedelta(days=2))
+        a = self.make([{"temperature_c": 36.8}])
+        txt = " ".join(a["measurements"][0]["analysis"])
+        self.assertIn("averaged 38.6", txt)
+        self.assertIn("come back to normal", txt)
+
+    def test_blood_pressure_uses_both_numbers(self):
+        a = self.make([{"systolic_mmhg": 128, "diastolic_mmhg": 92}])
+        m = a["measurements"][0]
+        self.assertEqual(m["value"], "128/92 mmHg")
+        self.assertEqual(m["level"], "see")
+
+    def test_one_dangerous_reading_is_not_hidden_by_a_good_last_one(self):
+        a = self.make([{"spo2_pct": 89}, {"spo2_pct": 97}])
+        m = a["measurements"][0]
+        self.assertIn("At least one reading", " ".join(m["analysis"]))
+        self.assertNotEqual(m["level"], "normal")
+
+    def test_patient_message_contains_own_numbers(self):
+        from . import clinical_advisor
+        a = self.make([{"heart_rate_bpm": 118}, {"heart_rate_bpm": 122}])
+        text = clinical_advisor.as_text(a)
+        self.assertIn("122", text)
+        self.assertIn("Over 2 readings", text)
+
+    def test_blood_pressure_trend(self):
+        a = self.make([{"systolic_mmhg": s, "diastolic_mmhg": 80} for s in (120, 125, 135, 145, 150, 158)])
+        self.assertIn("rose during the test", " ".join(a["measurements"][0]["analysis"]))

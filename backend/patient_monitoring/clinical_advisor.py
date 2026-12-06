@@ -14,7 +14,7 @@ paracetamol for fever with the dose on the package, oral rehydration salts. Pres
 explains that a health worker decides them after examining the patient. Recorded allergies are respected.
 This is decision support, not a diagnosis.
 """
-from . import clinical, result_advice as ra
+from . import clinical, measurement_analysis as ma, result_advice as ra
 
 NORMAL, WATCH, SEE, URGENT = ra.NORMAL, ra.WATCH, ra.SEE, ra.URGENT
 ORDER = ra.LEVEL_ORDER
@@ -177,7 +177,8 @@ def analyze(req):
     if prof["pregnant"] and (fever or high_bp):
         pattern(SEE, "Pregnancy", "Fever or high blood pressure in pregnancy must always be checked by a midwife or doctor.")
 
-    level = _worst(values["level"], news_level, *(p["level"] for p in patterns))
+    measurements = ma.analyse(req, readings)
+    level = _worst(values["level"], news_level, *(p["level"] for p in patterns), *(m["level"] for m in measurements))
     if level == NORMAL:
         self_care.append("Keep healthy habits: balanced meals, regular activity, enough sleep and no tobacco.")
     if level == URGENT:
@@ -189,6 +190,7 @@ def analyze(req):
     if simulated:
         note = "These are SIMULATED demonstration values, not your body - this analysis only shows how it works. " + note
     return {"level": level, "title": ra.LEVEL_TITLE[level], "items": values["items"], "patterns": patterns,
+            "measurements": measurements,
             "news2": {"score": news.get("score"), "partial": news.get("partial"), "risk_label": news.get("risk_label")},
             "trend": trend, "self_care": _unique(self_care), "medicines": _unique(medicines),
             "health_worker": _unique(health_worker), "follow_up": FOLLOW_UP[level], "note": note,
@@ -216,7 +218,8 @@ def as_text(a):
     if not a.get("items"):
         return ""
     parts = [f"{a['title']}."]
-    parts += [f"{i['label']} {i['display']}: {i['meaning']}" for i in a["items"]]
+    for m in a.get("measurements", []):
+        parts.append(f"{m['name']} - " + " ".join(m["analysis"]) + f" Recommendation: {m['recommendation']}")
     parts += [f"{p['title']}: {p['why']}" for p in a["patterns"]]
     if a["self_care"]:
         parts.append("What you can do: " + " ".join(a["self_care"]))
