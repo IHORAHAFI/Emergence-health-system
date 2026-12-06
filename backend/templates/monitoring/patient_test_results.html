@@ -36,6 +36,10 @@
 
 <div id="empty" class="alert alert-info"><i class="bi bi-hourglass-split" aria-hidden="true"></i> <span id="empty-text">{% translate "Results are not available yet." %}</span></div>
 <div id="sim-note" class="alert alert-secondary d-none"><i class="bi bi-info-circle-fill" aria-hidden="true"></i> {% translate "These are SIMULATED demonstration values, not real measurements of your body. Do not use them to make medical decisions." %}</div>
+<section class="card mb-3 d-none" id="advice" aria-labelledby="advice-title"><div class="card-body p-3">
+  <h2 class="h5 mb-2" id="advice-title"><i class="bi bi-robot" aria-hidden="true"></i> {% translate "What your results mean" %}</h2>
+  <div id="advice-body"></div>
+</div></section>
 <div class="row g-3 mb-3" id="cards"></div>
 
 <div class="card mb-3 d-none" id="chart-card"><div class="card-header"><h2 class="h6 mb-0">{% translate "How your values changed" %}</h2></div><div class="card-body" style="height:260px"><canvas id="chart" role="img" aria-label="{% translate 'Chart of your measurements over time. The same values are listed in the table below.' %}"></canvas></div></div>
@@ -83,6 +87,20 @@ function render(d) {
       <div class="small text-muted">${E(s.device)} · ${new Date(s.at).toLocaleTimeString()} · ${s.simulated ? `<span class="badge badge-sim">${T.sim}</span>` : `<span class="badge bg-primary">${T.real}</span>`}</div>
     </section></div>`;
   }).join('');
+  const adv = d.advice, box = document.getElementById('advice');
+  box.classList.toggle('d-none', !(adv && adv.items.length));
+  if (adv && adv.items.length) {
+    const C = {normal: 'success', watch: 'info', see: 'warning', urgent: 'danger'};
+    const I = {normal: 'bi-check-circle-fill', watch: 'bi-eye-fill', see: 'bi-person-badge', urgent: 'bi-exclamation-octagon-fill'};
+    box.className = `card mb-3 border-2 border-${C[adv.level]}`;
+    document.getElementById('advice-body').innerHTML =
+      `<p class="fs-5 fw-semibold text-${C[adv.level]} mb-2"><i class="bi ${I[adv.level]}" aria-hidden="true"></i> ${E(adv.title)}</p>`
+      + (adv.level === 'urgent' ? `<a class="btn btn-danger mb-3" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> {% translate "Ask for emergency help" %}</a>` : '')
+      + '<ul class="list-unstyled mb-2">' + adv.items.map(i => `<li class="d-flex gap-2 mb-2"><i class="bi ${I[i.level]} text-${C[i.level]} mt-1" aria-hidden="true"></i><div>
+          <b>${E(i.label)} ${E(i.display)}</b> - ${E(i.meaning)}${i.level !== 'normal' ? ` <span>${E(i.action)}</span>` : ''}
+          ${i.article ? `<div class="small text-muted">Source: <a href="${E(i.article.url)}" target="_blank" rel="noopener">${E(i.article.source)}</a>${i.article.reviewed ? '' : ' (not yet reviewed by a clinician)'}</div>` : ''}</div></li>`).join('') + '</ul>'
+      + `<p class="small text-muted mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> ${E(adv.note)}</p>`;
+  }
   ['chart-card', 'table-card'].forEach(id => document.getElementById(id).classList.toggle('d-none', !has));
   if (!has) return;
   const rows = [...d.readings].reverse();

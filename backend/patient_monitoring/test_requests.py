@@ -179,9 +179,18 @@ def complete(req, operator):
     req.save()
     latest = summary(req)
     text = "; ".join(f"{v['label']} {v['display']}" for v in latest.values())
+    simulated = req.readings.filter(source="simulated").exists()
     _tell_patient(req, "Your test results are ready", f"{req.reference} ({req.test_names}): {text}."
-                  + (" These are SIMULATED demonstration values." if req.readings.filter(source="simulated").exists()
-                     else ""))
+                  + (" These are SIMULATED demonstration values." if simulated else ""))
+    from . import result_advice
+    advice = result_advice.for_summary(latest, req.patient, simulated)
+    if advice["items"]:
+        _tell_patient(req, f"Advice on your results: {advice['title']}", result_advice.as_text(advice))
+        if advice["level"] == result_advice.URGENT and not simulated:
+            _tell_operators(req, "Test result needs attention",
+                            f"{req.reference}: {req.patient.get_full_name() or req.patient.username} - "
+                            + "; ".join(f"{i['label']} {i['display']}" for i in advice["items"]
+                                        if i["level"] == result_advice.URGENT) + ". The patient was told to get help now.")
     push("operators", "test_request", req, status=req.status)
     return req
 
@@ -296,6 +305,10 @@ def as_dict(req, with_readings=True, limit=200):
          "started_at": req.started_at.isoformat() if req.started_at else None,
          "completed_at": req.completed_at.isoformat() if req.completed_at else None,
          "summary": summary(req), "units": UNITS}
+    if req.status == R.Status.COMPLETED:
+        from . import result_advice
+        d["advice"] = result_advice.for_summary(d["summary"], req.patient,
+                                                req.readings.filter(source="simulated").exists())
     from . import test_methods
     d["workflow"] = test_methods.as_dict(req)
     session = getattr(req, "session", None)
