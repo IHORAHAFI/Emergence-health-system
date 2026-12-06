@@ -16,7 +16,7 @@
   const say = (id, text, ok) => { $(id).innerHTML = text ? `<div class="alert alert-${ok ? 'success' : 'danger'} py-2 mb-0">${E(text)}</div>` : ''; };
 
   function render() {
-    $('dev-consent-state').textContent = data.consent ? 'You are sharing readings from your devices.' : 'Sharing is off. Readings are not sent until you switch it on.';
+    $('dev-consent-state').textContent = data.consent ? 'On: your readings are shared.' : 'Off: readings are not sent.';
     $('dev-consent-on').classList.toggle('d-none', data.consent);
     $('dev-consent-off').classList.toggle('d-none', !data.consent);
     const own = data.devices.filter(d => d.state !== 'simulated'), demo = data.devices.filter(d => d.state === 'simulated');
@@ -31,8 +31,8 @@
         <div class="mt-1">${vals}${d.latest ? ` · ${E(d.latest.source)} · last reading ${t(d.latest.at)}` : ''}</div>
         <div class="text-muted">${d.readings_sent} reading${d.readings_sent === 1 ? '' : 's'} sent${d.battery != null ? ` · battery ${d.battery}%` : ''}${d.errors && d.errors.length ? ` · <span class="text-danger">sensor problem: ${d.errors.map(E).join(', ')}</span>` : ''}</div></li>`;
     };
-    $('dev-list').innerHTML = (own.map(card).join('') || '<li>No devices yet. Connect one below.</li>')
-      + (demo.length ? `<li><details class="mt-2"><summary>Demonstration devices (${demo.length}, SIMULATED)</summary><ul class="list-unstyled mt-2">${demo.map(card).join('')}</ul></details></li>` : '');
+    $('dev-list').innerHTML = (own.map(card).join('') || '<li>No devices yet.</li>')
+      + (demo.length ? `<li><details class="mt-2"><summary>Demo devices (${demo.length}, SIMULATED)</summary><ul class="list-unstyled mt-2">${demo.map(card).join('')}</ul></details></li>` : '');
     if ($('dev-hist')) $('dev-hist').innerHTML = data.history.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40).map(r =>
       `<tr><td>${t(r.at)}</td><td>${r.values.map(v => `${E(v.label)} ${E(v.value)} ${E(v.unit)}`).join(', ')}</td><td>${E(r.device)}</td><td>${E(r.source)}</td></tr>`).join('')
       || '<tr><td colspan="4">No readings yet.</td></tr>';
@@ -46,9 +46,9 @@
     const v = data.virtual, sel = $('vk-scenario');
     if (!sel.options.length) sel.innerHTML = Object.entries(v.scenarios).map(([k, l]) => `<option value="${E(k)}">${E(l)}</option>`).join('');
     if (v.running && document.activeElement !== sel) sel.value = v.scenario;
-    $('vk-start').innerHTML = v.running ? '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Restart with this choice' : '<i class="bi bi-play-fill" aria-hidden="true"></i> Start virtual devices';
+    $('vk-start').innerHTML = v.running ? '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Restart' : '<i class="bi bi-play-fill" aria-hidden="true"></i> Start';
     $('vk-stop').classList.toggle('d-none', !v.running);
-    const html = !v.running ? '<p class="text-muted mb-0">Virtual devices are off.</p>' : v.devices.map(d => {
+    const html = !v.running ? '' : v.devices.map(d => {
       const st = {connected: d.last_sent_at ? ['text-success', 'Receiving data'] : ['text-success', 'Connected'], disconnected: ['text-danger', 'Disconnected'],
                   off: ['text-muted', 'Switched off'], battery_empty: ['text-danger', 'Battery empty']}[d.state] || ['text-muted', d.state];
       const main = d.values[0], rest = d.values.slice(1);
