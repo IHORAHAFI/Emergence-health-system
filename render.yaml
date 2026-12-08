@@ -15,10 +15,8 @@ services:
         generateValue: true
       - key: DJANGO_ALLOWED_HOSTS
         value: ".onrender.com"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: ai-medical-db
-          property: connectionString
+      - key: DATABASE_URL  # Neon PostgreSQL; the value is set in the Render dashboard, not in Git
+        sync: false
   - type: web
     name: ai-medical-emergency-app
     runtime: static
@@ -29,6 +27,3 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
-databases:
-  - name: ai-medical-db
-    plan: free
