@@ -109,8 +109,7 @@ def _previous(req, f):
 
 SOURCE_NOTE = {"phone": "This value is a phone-camera estimate, which is less accurate than a medical device: "
                         "confirm it with a device before relying on it.",
-               "manual": "This value was typed in by hand: check it was copied correctly from the device.",
-               "simulated": "SIMULATED demonstration value - not a measurement of your body."}
+               "manual": "This value was typed in by hand: check it was copied correctly from the device."}
 
 
 def analyse_field(req, readings, f):

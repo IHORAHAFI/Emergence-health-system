@@ -54,7 +54,7 @@ class CompleteTests(Base):
         svc.complete(req, self.op)
         note = Notification.objects.filter(recipient=self.a, test_request=req, title__startswith="Advice on your results").get()
         self.assertNotIn("this analysis only shows how it works", note.message)
-        self.assertIn("SIMULATED", note.message)
+        self.assertNotIn("not a measurement of your body", note.message)  # removed from the advice on request
         d = svc.as_dict(req)
         self.assertTrue(d["advice"]["items"])
         # simulated values never raise a staff alert about the patient's body
