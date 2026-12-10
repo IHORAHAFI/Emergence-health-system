@@ -305,3 +305,18 @@ class OperatorQuestionReachesPatientTests(DispatchTests):
         d = self.client.get(reverse("track_json", args=[self.em.reference])).json()
         self.assertEqual(d["questions"][0]["text"], "Is the patient breathing?")
         self.assertTrue(self.p.notifications.filter(message="Is the patient breathing?").exists())
+
+
+class EmergencyFromDiseasePageTests(DispatchTests):
+    def test_disease_and_ticked_symptoms_prefill_the_request(self):
+        from medical_rag.models import Disease
+        d = Disease.objects.create(name="Pre-eclampsia test", slug="pe-test", category="pregnancy",
+                                   symptoms="Severe headache\nSwelling", warning_signs="Fits",
+                                   source_name="NHS", source_url="https://www.nhs.uk/")
+        self.em.status = "completed"; self.em.save()   # no active request, so the form opens
+        self.client.force_login(self.p)
+        r = self.client.get(reverse("request_emergency"), {"disease": d.slug, "sym": ["Fits", "Severe headache", "made up"]})
+        f = r.context["form"]
+        self.assertIn("Pre-eclampsia test", f.initial["description"])
+        self.assertEqual(f.initial["symptoms"], "Fits, Severe headache")   # unknown text is dropped
+        self.assertTrue(f.initial["pregnant"])

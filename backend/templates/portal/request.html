@@ -46,7 +46,7 @@
         <div class="form-text">{% translate "Choose “Other” if you are not sure." %}</div>
       </section>
 
-      <details class="card p-3 p-md-4 mb-3" id="more"{% if form.errors %} open{% endif %}>
+      <details class="card p-3 p-md-4 mb-3" id="more"{% if form.errors or from_disease %} open{% endif %}>
         <summary class="fw-semibold" style="cursor:pointer;min-height:44px;display:list-item">{% translate "Add more details (optional - helps the team prepare)" %}</summary>
         <div class="mt-3">
           <fieldset class="mb-3"><legend class="h6">{% translate "Who needs help?" %}</legend>

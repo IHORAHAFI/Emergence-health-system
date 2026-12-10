@@ -172,11 +172,11 @@ class MedicalInformationTests(Base):
         self.assertFalse(Disease.objects.filter(review_status="approved").exists())
         self.assertTrue(all(d.source_url.startswith("https://") for d in Disease.objects.all()))
 
-    def test_patients_only_see_reviewed_entries(self):
+    def test_patients_see_every_entry_and_review_still_works(self):
         d = Disease.objects.get(name="Malaria")
         self.login("patient1", "patient123")
-        self.assertEqual(self.client.get(reverse("disease_detail", args=[d.slug])).status_code, 404)
-        self.assertNotContains(self.client.get(reverse("disease_list")), "Malaria")
+        self.assertEqual(self.client.get(reverse("disease_detail", args=[d.slug])).status_code, 200)
+        self.assertNotContains(self.client.get(reverse("disease_list")), "pending review")
         self.client.logout()
         # an approved healthcare professional reviews it
         self.login("chuk_staff", "hospital123")

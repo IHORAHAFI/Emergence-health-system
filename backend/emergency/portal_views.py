@@ -132,7 +132,19 @@ def request_emergency(request):
         messages.info(request, f"You already have an active emergency ({existing.reference}).")
         return redirect("track", ref=existing.reference)
     profile = getattr(request.user, "patient_profile", None)
-    form = EmergencyRequestForm(request.POST or None, initial={
+    # Came from a disease page: carry the condition and the symptoms the patient ticked into the request
+    from_disease = {}
+    if request.method == "GET" and request.GET.get("disease"):
+        from medical_rag.models import Disease
+        dz = Disease.objects.filter(slug=request.GET["disease"]).first()
+        if dz:
+            known = set(dz.symptom_list() + dz.warning_list())
+            picked = [s for s in request.GET.getlist("sym") if s in known]  # only text from that entry
+            from_disease = {"description": f"Patient was reading about: {dz.name}"[:500],
+                            "symptoms": ", ".join(picked)[:1000] if picked else ""}
+            if dz.category == "pregnancy":
+                from_disease["pregnant"] = True
+    form = EmergencyRequestForm(request.POST or None, initial={**from_disease,
         "contact_phone": request.user.phone,
         "emergency_type": "other",  # nothing to choose under stress; staff can reclassify
         "patient_name": request.user.get_full_name(),
@@ -148,7 +160,7 @@ def request_emergency(request):
         messages.success(request, f"Emergency request sent. Your reference number is {em.reference}.")
         return redirect("track", ref=em.reference)
     return render(request, "portal/request.html", {
-        "form": form, "hotline": settings.EMERGENCY_HOTLINE,
+        "form": form, "hotline": settings.EMERGENCY_HOTLINE, "from_disease": bool(from_disease),
         "severity": [form[n] for n in ("conscious", "breathing_difficulty", "severe_bleeding", "chest_pain",
                                        "seizure", "head_injury", "pregnant")],
         "hospitals": Hospital.objects.filter(is_active=True)})
