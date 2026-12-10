@@ -24,8 +24,8 @@ def can_review(user):
 
 
 def _visible(user):
-    qs = Disease.objects.all()
-    return qs if can_review(user) else qs.filter(review_status=Disease.Review.APPROVED)
+    # every disease entry is shown to patients too (review status is kept for staff, not used to hide entries)
+    return Disease.objects.all()
 
 
 def disease_list(request):
@@ -47,7 +47,7 @@ def disease_list(request):
         "page": Paginator(qs, 12).get_page(request.GET.get("page")), "q": q, "category": cat,
         "categories": categories, "params": params.urlencode(), "reviewer": can_review(request.user),
         "pending_count": Disease.objects.filter(review_status="pending").count(),
-        "hidden_count": 0 if can_review(request.user) else Disease.objects.filter(review_status="pending").count()})
+        "hidden_count": 0})
 
 
 def disease_detail(request, slug):
@@ -68,7 +68,7 @@ def disease_review(request, slug):
         messages.success(request, f"'{d.name}' marked as clinically reviewed - now visible to patients.")
     else:
         d.review_status, d.reviewed_by, d.reviewed_at = Disease.Review.PENDING, None, None
-        messages.info(request, f"'{d.name}' returned to pending review - hidden from patients.")
+        messages.info(request, f"'{d.name}' returned to pending review.")
     d.save()
     return redirect("disease_detail", slug=d.slug)
 
@@ -100,6 +100,6 @@ def disease_edit(request, slug=None):
         # Any content change needs a fresh clinical review.
         obj.review_status, obj.reviewed_by, obj.reviewed_at = Disease.Review.PENDING, None, None
         obj.save()
-        messages.success(request, f"'{obj.name}' saved. It is pending review until approved.")
+        messages.success(request, f"'{obj.name}' saved.")
         return redirect("disease_detail", slug=obj.slug)
     return render(request, "medical/disease_form.html", {"form": form, "d": d})
