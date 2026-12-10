@@ -19,6 +19,7 @@
   <form method="post" action="{% url 'confirm_emergency' em.reference %}" class="d-flex flex-wrap gap-2 mb-2">{% csrf_token %}
     <button name="answer" value="confirmed" class="btn btn-danger btn-lg">I need help</button>
     <button name="answer" value="unable" class="btn btn-outline-secondary btn-lg">The patient cannot answer</button></form>{% endif %}
+  <div id="team-q" class="alert alert-warning py-2 mb-2 d-none" role="alert" aria-live="assertive"></div>
   <form method="post" action="{% url 'confirm_emergency' em.reference %}" class="d-flex gap-2">{% csrf_token %}
     <label class="visually-hidden" for="msg">Message to the team</label>
     <input id="msg" name="text" class="form-control" maxlength="1000" required placeholder="{{ verification.questions.0|default:'Message to the team' }}">
@@ -73,6 +74,15 @@ async function refresh() {
   if (!r.ok) return;
   const d = await r.json(), E = App.esc;
   document.getElementById('status').innerText = d.status_display;
+  const tq = document.getElementById('team-q');
+  if (tq && d.questions) {
+    tq.classList.toggle('d-none', !d.questions.length);
+    tq.innerHTML = d.questions.length ? `<b><i class="bi bi-question-circle-fill"></i> The medical team asks you:</b>`
+      + d.questions.map((q, i) => `<div class="${i ? 'small text-muted' : 'fs-6 fw-semibold'}">${E(q.text)} <span class="small text-muted">(${E(new Date(q.at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}))})</span></div>`).join('')
+      + '<div class="small mt-1">Type your answer below and press Send.</div>' : '';
+    const m = document.getElementById('msg');
+    if (m && d.questions.length && document.activeElement !== m) m.placeholder = 'Answer: ' + d.questions[0].text;
+  }
   document.getElementById('eta').innerHTML = d.ambulance && d.eta_minutes != null && ['assigned','en_route'].includes(d.status)
     ? `<span class="fs-5">ETA ~ <b>${Math.round(d.eta_minutes)}</b> min</span> <span class="small text-muted">(estimate)</span>` : '';
   document.getElementById('amb').innerHTML = d.ambulance

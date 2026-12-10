@@ -197,7 +197,13 @@ def track_json(request, ref):
         "hospital": h and {"name": h.name, "pos": [h.latitude, h.longitude], "phone": h.phone},
         "recommendations": em.recommendations,
         "logs": [{"status": l.status, "note": l.note, "at": l.at.isoformat()} for l in em.logs.all()],
+        # questions the operator asked the patient (newest first) - shown on the tracking page, not only in Messages
+        "questions": [{"text": l.note[len(QUESTION_PREFIX):], "at": l.at.isoformat()}
+                      for l in em.logs.filter(note__startswith=QUESTION_PREFIX).order_by("-at")[:5]],
     })
+
+
+QUESTION_PREFIX = "Question to patient: "
 
 
 @role_required("patient")

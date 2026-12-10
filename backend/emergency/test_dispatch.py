@@ -295,3 +295,13 @@ class DispatchTests(TestCase):
     def test_production_default_is_off(self):
         src = (Path(settings.BASE_DIR) / "config" / "settings.py").read_text(encoding="utf-8")
         self.assertRegex(src, re.escape('os.getenv("EMERGENCY_AUTO_DISPATCH", "False")'))
+
+
+class OperatorQuestionReachesPatientTests(DispatchTests):
+    def test_question_is_shown_on_the_patient_tracking_page_and_in_messages(self):
+        self.client.force_login(self.op)
+        self.client.post(reverse("emergency_action", args=[self.em.pk]), {"action": "ask", "question": "Is the patient breathing?"})
+        self.client.force_login(self.p)
+        d = self.client.get(reverse("track_json", args=[self.em.reference])).json()
+        self.assertEqual(d["questions"][0]["text"], "Is the patient breathing?")
+        self.assertTrue(self.p.notifications.filter(message="Is the patient breathing?").exists())
