@@ -13,12 +13,12 @@
   .mi-cat{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:#1e293b;text-decoration:none}
   .mi-cat:hover{background:#f1f5fb}
   .mi-cat.active{background:#dbe8fb;color:#1d4ed8;font-weight:700}
-  .mi-cat .n{margin-left:auto;background:#eef2f7;border-radius:50%;min-width:24px;height:24px;display:grid;place-items:center;font-size:.75rem;color:#475569}
+  .mi-cat .n{margin-left:auto;background:#e8eef8;font-weight:700;border-radius:50%;min-width:24px;height:24px;display:grid;place-items:center;font-size:.75rem;color:#475569}
   .mi-card{border-radius:16px;padding:18px;text-align:center;height:100%;display:flex;flex-direction:column;align-items:center;transition:box-shadow .15s}
   .mi-card:hover{box-shadow:0 6px 22px rgba(15,40,90,.12)}
-  .mi-bubble{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;font-size:2.6rem;margin-bottom:10px}
+  .mi-bubble{width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eef5ff,#cfe1fb);box-shadow:inset 0 0 0 4px #fff,0 2px 8px rgba(29,78,216,.12);display:grid;place-items:center;font-size:2.6rem;margin-bottom:10px}
   .mi-card h2{font-size:1.2rem;font-weight:800;color:#0b2a5b;margin-bottom:6px}
-  .mi-pill{border-radius:999px;padding:3px 12px;font-size:.8rem;margin-bottom:10px}
+  .mi-pill{border-radius:999px;padding:3px 12px;font-size:.8rem;margin-bottom:10px;background:#dcfce7;color:#166534}
   .mi-card p{text-align:left;color:#334155;font-size:.92rem;min-width:0}
   .mi-more{margin-top:auto;background:#e8f1fd;color:#1d4ed8;border-radius:10px;padding:7px 16px;font-weight:600;font-size:.9rem}
   [data-bs-theme=dark] .mi-head{background:#132444;border-color:#1e3a66}[data-bs-theme=dark] .mi-head h1,[data-bs-theme=dark] .mi-card h2,[data-bs-theme=dark] .mi-side h2{color:#e2e8f0}
@@ -40,16 +40,16 @@
     </form>
     <nav class="card mi-side" aria-label="Categories"><h2><i class="bi bi-grid text-primary"></i> Categories</h2>
       <a class="mi-cat {% if not category %}active{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}"><i class="bi bi-folder-fill text-primary"></i> All Categories</a>
-      {% for c, label, n, icon, color in categories %}<a class="mi-cat {% if category == c %}active{% endif %}" href="?category={{ c }}{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="bi {{ icon }}" style="color:{{ color }}"></i><span>{{ label }}</span><span class="n">{{ n }}</span></a>{% endfor %}
+      {% for c, label, n, icon, color in categories %}<a class="mi-cat {% if category == c %}active{% endif %}" href="?category={{ c }}{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="bi {{ icon }} text-primary"></i><span>{{ label }}</span><span class="n">{{ n }}</span></a>{% endfor %}
     </nav>
   </div>
   <div class="col-lg-8 col-xl-9">
     <div class="row g-3">
     {% for d in page %}
       <div class="col-sm-6 col-xxl-4"><div class="card mi-card">
-        <div class="mi-bubble" style="background:{{ d.color }}1f;color:{{ d.color }}" aria-hidden="true"><i class="bi {{ d.icon }}"></i></div>
+        <div class="mi-bubble" style="color:{{ d.color }}" aria-hidden="true"><i class="bi {{ d.icon }}"></i></div>
         <h2>{{ d.name }}</h2>
-        <span class="mi-pill" style="background:{{ d.color }}1a;color:{{ d.color }}">{{ d.get_category_display }}</span>
+        <span class="mi-pill">{{ d.get_category_display }}</span>
         <p>{{ d.description|truncatechars:140 }}</p>
         <a class="mi-more text-decoration-none" href="{% url 'disease_detail' d.slug %}"><i class="bi bi-file-earmark-text"></i> View Details <i class="bi bi-arrow-right"></i><span class="visually-hidden"> about {{ d.name }}</span></a>
       </div></div>

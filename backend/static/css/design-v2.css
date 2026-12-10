@@ -303,3 +303,9 @@ body[data-role="patient"] .pd-doc { background: #a9cbfa; }
 body[data-role="patient"] .sidebar .nav-link i, body[data-role="patient"] .sidebar .nav-link .bi { color: #fff !important; opacity: 1; }
 body[data-role="patient"] .sidebar .nav-link { font-size: .95rem; }
 body[data-role="patient"] .sidebar .nav-link.sos > span:not(.badge) { white-space: normal; }
+
+/* Patient sidebar: white header band (logo + emergency button) above the blue menu, as in the reference */
+body[data-role="patient"] .sidebar .brand { background: #fff; color: #0b2a6b !important; margin: 0; padding: 1.2rem 1.1rem 1rem; }
+body[data-role="patient"] .sidebar .brand-mark { background: transparent; color: #e11d2e; }
+body[data-role="patient"] .sidebar nav.nav { padding-top: 0; }
+body[data-role="patient"] .sidebar .nav-link.sos { margin: 0 0 1.4rem; box-shadow: 0 0 0 100vmax #fff; clip-path: inset(-1px -100vmax -1.2rem -100vmax); border-color: #fecaca; }
