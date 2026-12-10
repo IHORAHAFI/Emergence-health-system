@@ -276,7 +276,7 @@ class DesignV2Tests(Base):
         import re
         self.login("patient1", "patient123")
         html = self.client.get(reverse("patient_home")).content.decode()
-        nav = html[html.index('class="pnav"'):html.index("</nav>", html.index('class="pnav"'))]
+        nav = html[html.index('class="pd-grid"'):html.index("</nav>", html.index('class="pd-grid"'))]
         links = re.findall(r'href="([^"]+)"', nav)
         self.assertGreaterEqual(len(links), 6)
         for url in links:
