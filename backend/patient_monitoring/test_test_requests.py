@@ -279,3 +279,13 @@ class NotifySocketTests(TransactionTestCase):
             c = WebsocketCommunicator(application, "/ws/notify/", headers=[(b"host", b"localhost"), (b"origin", b"http://localhost")])
             self.assertFalse((await c.connect())[0])
         async_to_sync(run)()
+
+
+class DashboardRunningTestWithoutSimulatorTests(Base):
+    def test_dashboard_loads_when_a_running_test_has_no_simulator_session(self):
+        # a test run with the patient's own devices has no simulator session (production 500 regression)
+        req = MedicalTestRequest.objects.create(patient=self.a, tests=list(MedicalTestRequest.TESTS), status="testing")
+        self.client.force_login(self.op)
+        r = self.client.get(reverse("dashboard"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, reverse("test_request_detail", args=[req.reference]))

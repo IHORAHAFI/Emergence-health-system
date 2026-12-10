@@ -129,7 +129,7 @@
         <span class="d-block small text-muted">{{ r.test_names }} · {% if r.status == 'accepted' %}accepted{% elif r.session.status == 'paused' %}paused{% else %}measuring{% endif %}</span></span>
       <span class="d-flex gap-1">
         {% if r.status == 'accepted' %}<a class="btn btn-sm btn-primary" href="{% url 'test_request_detail' r.reference %}#start"><i class="bi bi-play-fill" aria-hidden="true"></i> Start</a>
-        {% else %}<a class="btn btn-sm btn-light" href="{% url 'sim_panel' r.session.id %}" title="Live view"><i class="bi bi-broadcast-pin" aria-hidden="true"></i><span class="visually-hidden">Live view</span></a>
+        {% else %}<a class="btn btn-sm btn-light" href="{% if r.session %}{% url 'sim_panel' r.session.id %}{% else %}{% url 'test_request_detail' r.reference %}{% endif %}" title="Live view"><i class="bi bi-broadcast-pin" aria-hidden="true"></i><span class="visually-hidden">Live view</span></a>
           <form method="post" action="{% url 'test_request_action' r.reference %}" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="next" value="{% url 'dashboard' %}">
             {% if r.session.status == 'paused' %}<button name="action" value="resume" class="btn btn-sm btn-outline-primary"><i class="bi bi-play-fill" aria-hidden="true"></i><span class="visually-hidden">Resume</span></button>
             {% else %}<button name="action" value="pause" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pause-fill" aria-hidden="true"></i><span class="visually-hidden">Pause</span></button>{% endif %}
