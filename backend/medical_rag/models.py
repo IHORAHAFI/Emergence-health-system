@@ -15,6 +15,7 @@ class Disease(models.Model):
         INJURIES = "injuries", "Injuries and accidents"
         CHILDHOOD = "childhood", "Childhood diseases"
         METABOLIC = "metabolic", "Metabolic and chronic diseases"
+        PREGNANCY = "pregnancy", "Pregnant women (maternal health)"
 
     class Review(models.TextChoices):
         PENDING = "pending", "Pending clinical review"

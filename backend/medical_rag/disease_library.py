@@ -137,6 +137,57 @@ DISEASES = [
          warning_signs="Confusion, sweating, shaking (very low blood sugar)\nVomiting, deep fast breathing, drowsiness (very high blood sugar)\nUnconsciousness"),
 ]
 
+NHS = "https://www.nhs.uk/conditions/"
+
+# Pregnant women (maternal health)
+DISEASES += [
+    dict(name="Danger signs in pregnancy", category="pregnancy", source_name="WHO fact sheet: Maternal mortality", source_url=WHO + "maternal-mortality",
+         description="Most deaths of women during pregnancy and childbirth are preventable. Knowing the danger signs and getting care at a health facility quickly saves the lives of mothers and babies.",
+         causes="Severe bleeding, infections, high blood pressure in pregnancy (pre-eclampsia and eclampsia), complications of delivery and unsafe abortion cause most maternal deaths.",
+         symptoms="Bleeding from the vagina\nSevere headache or blurred vision\nFits (convulsions)\nHigh fever\nSevere belly pain\nBaby moving less or not at all\nWater breaking early",
+         risk_factors="No antenatal check-ups\nVery young or older mothers\nMany previous pregnancies\nHigh blood pressure, diabetes, anaemia or HIV\nLiving far from a health facility",
+         diagnosis="Checked by a midwife or doctor at antenatal visits (at least 8 contacts are recommended) and at once if a danger sign appears.",
+         treatment="Care depends on the problem and is given by skilled health workers. Giving birth at a health facility with a skilled birth attendant is recommended.",
+         prevention="Go to all antenatal care visits\nGive birth with a skilled health worker\nPlan transport to the facility before labour\nPostnatal check-ups for mother and baby",
+         warning_signs="Heavy bleeding during pregnancy or after birth\nFits or loss of consciousness\nSevere headache with blurred vision\nDifficulty breathing\nHigh fever\nSevere belly pain"),
+    dict(name="Pre-eclampsia", category="pregnancy", source_name="NHS: Pre-eclampsia", source_url=NHS + "pre-eclampsia/",
+         description="A condition that affects some pregnant women, usually in the second half of pregnancy (from 20 weeks) or soon after birth. It causes high blood pressure and can be dangerous for mother and baby if not treated.",
+         causes="Linked to a problem with the placenta. The exact cause is not fully known.",
+         symptoms="High blood pressure (found at check-ups)\nProtein in the urine\nSevere headache\nProblems with vision (blurring, flashing lights)\nPain just below the ribs\nSudden swelling of the face, hands or feet",
+         risk_factors="First pregnancy\nHigh blood pressure, kidney disease or diabetes before pregnancy\nPre-eclampsia in an earlier pregnancy\nCarrying twins or more\nAge 40 or over\nObesity",
+         diagnosis="Blood pressure and urine tests at every antenatal check-up; blood tests and baby monitoring in hospital.",
+         treatment="Monitored closely by the maternity team, sometimes in hospital. Medicines may be given to lower blood pressure. The baby may need to be delivered early.",
+         prevention="Attend all antenatal check-ups so blood pressure and urine are tested\nTake medicines your health worker prescribes for women at high risk",
+         warning_signs="Fits (eclampsia)\nSevere headache that does not go away\nBlurred vision or flashing lights\nSevere pain below the ribs\nDifficulty breathing"),
+    dict(name="Bleeding in pregnancy and after birth", category="pregnancy", source_name="WHO fact sheet: Maternal mortality", source_url=WHO + "maternal-mortality",
+         description="Bleeding can happen at any stage of pregnancy. Heavy bleeding after childbirth (postpartum haemorrhage) is a leading cause of maternal death and needs emergency care.",
+         causes="Early pregnancy: miscarriage or ectopic pregnancy. Later: problems with the placenta. After birth: the womb not contracting, tears or retained placenta.",
+         symptoms="Bleeding from the vagina\nBelly pain or cramps\nFeeling faint or dizzy\nFast heartbeat",
+         risk_factors="Previous heavy bleeding after birth\nLong labour\nAnaemia\nCarrying twins or more\nGiving birth without a skilled health worker",
+         diagnosis="Examination by a health worker, ultrasound scan and blood tests.",
+         treatment="Emergency care at a health facility: medicines that make the womb contract, fluids or blood transfusion, and procedures when needed.",
+         prevention="Antenatal care and treatment of anaemia\nGive birth at a health facility with a skilled birth attendant\nMedicine given just after birth to prevent bleeding",
+         warning_signs="Soaking a pad in an hour or less\nPassing large clots\nFeeling faint, very pale or confused\nSevere belly pain"),
+    dict(name="Gestational diabetes", category="pregnancy", source_name="NHS: Gestational diabetes", source_url=NHS + "gestational-diabetes/",
+         description="High blood sugar that develops during pregnancy and usually goes away after giving birth. It can cause problems for mother and baby but is managed well with care.",
+         causes="Pregnancy hormones make the body less able to use insulin, so blood sugar rises.",
+         symptoms="Often no symptoms\nIncreased thirst\nNeeding to urinate more often\nTiredness\nDry mouth",
+         risk_factors="Overweight\nGestational diabetes in an earlier pregnancy\nA previous baby weighing 4.5 kg or more\nParent or sibling with diabetes",
+         diagnosis="Blood sugar test (oral glucose tolerance test) during pregnancy.",
+         treatment="Healthy diet and activity; some women need tablets or insulin chosen by the health team. Blood sugar is checked regularly.",
+         prevention="Healthy weight before pregnancy\nBalanced diet and regular activity",
+         warning_signs="Very high blood sugar readings\nVomiting and unable to eat\nBaby moving less than usual"),
+    dict(name="Ectopic pregnancy", category="pregnancy", source_name="NHS: Ectopic pregnancy", source_url=NHS + "ectopic-pregnancy/",
+         description="A pregnancy that grows outside the womb, usually in a fallopian tube. It cannot continue and can cause life-threatening internal bleeding.",
+         causes="The fertilised egg implants outside the womb, often because the fallopian tube is damaged or narrowed.",
+         symptoms="Pain low in the belly on one side\nBleeding or brown watery discharge\nPain at the tip of the shoulder\nDiscomfort when going to the toilet\nMissed period",
+         risk_factors="Earlier ectopic pregnancy\nPelvic infection\nSurgery on the fallopian tubes\nSmoking",
+         diagnosis="Pregnancy test, ultrasound scan and blood tests at a health facility.",
+         treatment="Monitoring, medicine or an operation, decided by the health team.",
+         prevention="Not always preventable; treat sexually transmitted infections early and avoid smoking",
+         warning_signs="Sudden sharp belly pain\nFeeling very dizzy or fainting\nLooking very pale\nPain at the tip of the shoulder"),
+]
+
 
 def load(Disease):
     """Insert entries that do not exist yet (never overwrites reviewed content)."""
