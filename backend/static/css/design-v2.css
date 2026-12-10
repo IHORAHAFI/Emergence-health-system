@@ -279,3 +279,27 @@ body[data-role="patient"] .sidebar .user-box, body[data-role="patient"] .sidebar
 body[data-role="patient"] .app-main { background: #f4f8fe; }
 body[data-role="patient"] .btn-primary { --bs-btn-bg: #1d4ed8; --bs-btn-border-color: #1d4ed8; --bs-btn-hover-bg: #1e40af; --bs-btn-hover-border-color: #1e40af; --bs-btn-active-bg: #1e3a8a; --bs-btn-active-border-color: #1e3a8a; }
 body[data-role="patient"] .btn-outline-primary { --bs-btn-color: #1d4ed8; --bs-btn-border-color: #1d4ed8; --bs-btn-hover-bg: #1d4ed8; --bs-btn-hover-border-color: #1d4ed8; }
+
+/* ---- Patient theme, closer to the reference picture ---- */
+body[data-role="patient"] .sidebar {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 200'%3E%3Cpath d='M0 120h70l12-30 14 75 16-120 16 95 10-20h122' fill='none' stroke='%232f7bff' stroke-width='4' stroke-linejoin='round' opacity='.75'/%3E%3Cpath d='M150 30h14v18h18v14h-18v18h-14V62h-18V48h18z' fill='%232f7bff' opacity='.6'/%3E%3C/svg%3E") no-repeat center 72% / 100% auto,
+    radial-gradient(120% 40% at 50% 100%, #1d5fe0 0%, transparent 60%),
+    linear-gradient(180deg, #0a3291 0%, #0f45b8 55%, #0b3796 100%);
+}
+body[data-role="patient"] .sidebar .brand { font-size: 1.15rem; font-weight: 800; }
+body[data-role="patient"] .sidebar .brand-mark { background: #fff; color: #e11d2e; border-radius: 12px; }
+body[data-role="patient"] .sidebar .nav-link { border-radius: 12px; padding: .7rem .9rem; }
+body[data-role="patient"] .sidebar .nav-link.active { background: #1a73ff !important; }
+body[data-role="patient"] .sidebar .nav-link.sos { background: #d61f26; border: 2px solid #ff6b6b; border-radius: 12px; font-weight: 700; }
+body[data-role="patient"] .sidebar .user-box { background: rgba(10,40,120,.55); }
+body[data-role="patient"] .topbar { background: #fff; border-bottom: 1px solid #e3ecf8; }
+body[data-role="patient"] .app-main { background: linear-gradient(180deg, #f2f7ff 0%, #eef4fc 100%); }
+body[data-role="patient"] .pd-card .ic { color: #1565e0; }
+body[data-role="patient"] .pd-grid .pd-card:first-child { background: #eaf2ff; border: 1.5px solid #3b82f6; }
+body[data-role="patient"] .pd-card .go { background: #1565e0; }
+body[data-role="patient"] .pd-hero { background: linear-gradient(100deg, #cfe2fd 0%, #e8f1ff 55%, #dce9fc 100%); }
+body[data-role="patient"] .pd-doc { background: #a9cbfa; }
+body[data-role="patient"] .sidebar .nav-link i, body[data-role="patient"] .sidebar .nav-link .bi { color: #fff !important; opacity: 1; }
+body[data-role="patient"] .sidebar .nav-link { font-size: .95rem; }
+body[data-role="patient"] .sidebar .nav-link.sos > span:not(.badge) { white-space: normal; }
