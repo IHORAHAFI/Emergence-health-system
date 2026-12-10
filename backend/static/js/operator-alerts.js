@@ -220,7 +220,7 @@
         ${a.detail ? `<div class="op-meta">${E(a.detail)}</div>` : ''}
         <div class="op-meta">Patient: ${E(a.patient)} · ${E(a.patient_code)} · ${E(a.reference)}${a.status !== 'pending' ? ' · ' + E(a.status_detail) : ''}</div>
         <div class="d-flex gap-2 mt-2">
-          <button type="button" class="btn btn-danger btn-sm op-accept" data-key="${E(a.key)}"><i class="bi bi-check2-circle"></i> Accept / handle</button>
+          <button type="button" class="btn btn-danger btn-sm op-accept" data-key="${E(a.key)}" data-url="${E(a.url)}"><i class="bi bi-check2-circle"></i> Accept / handle</button>
           <a class="btn btn-outline-dark btn-sm" style="color:#1d2939;border-color:#1d2939" href="${E(a.url)}"><i class="bi bi-eye"></i> View details</a>
         </div>
       </div>`).join('');
@@ -250,6 +250,8 @@
       const d = await r.json();
       if (!r.ok) { toast(E(d.error || 'Could not accept the request.'), 'alert-warning'); btn.disabled = false; return; }
       apply(d);
+      // Accepted: go straight to the page where the request is handled (emergency, test or service request)
+      if (btn.dataset.url && location.pathname !== btn.dataset.url) location.href = btn.dataset.url;
     } catch (err) { btn.disabled = false; toast('Network error - try again.', 'alert-warning'); }
   });
 
