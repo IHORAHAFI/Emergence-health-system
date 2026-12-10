@@ -36,7 +36,7 @@
       <div id="hosp" class="small mt-1"></div>
       <div class="border rounded p-2 mt-2 d-none" id="journey-box"><div class="small fw-semibold mb-1"><i class="bi bi-truck-front"></i> Ambulance journey <span class="badge badge-sim">SIMULATED</span></div>
         <div id="journey-panel" aria-live="polite"><span class="small text-muted">Loading...</span></div></div>
-      <div class="border rounded p-2 mt-2" id="loc-box">
+      <div class="border rounded p-2 mt-2 hide-when-sent" id="loc-box">
         <div class="d-flex align-items-center gap-2 flex-wrap"><b class="small">{% if user.role == 'patient' %}My location{% else %}Patient location{% endif %}:</b> <span id="loc-badge"></span></div>
         {% if user.role == 'patient' and em.is_active %}
         <p class="small text-muted mb-1 mt-1" id="loc-why">Helps the ambulance find you. Only your emergency team sees it.</p>
@@ -45,12 +45,12 @@
         <button type="button" class="btn btn-sm btn-outline-secondary mt-1 d-none" id="loc-stop">Stop sharing</button>
         {% endif %}
       </div>
-      {% if user.role == 'patient' and em.is_active %}<a class="btn btn-sm btn-outline-danger mt-2" href="{% url 'vitals_measure' em.reference %}"><i class="bi bi-activity"></i> Send my vital signs</a>{% endif %}
-      <div class="small text-muted mt-2">Feeling worse? Call <a href="tel:{{ hotline }}">{{ hotline }}</a>.</div>
+      {% if user.role == 'patient' and em.is_active %}<a class="btn btn-sm btn-outline-danger mt-2 hide-when-sent" href="{% url 'vitals_measure' em.reference %}"><i class="bi bi-activity"></i> Send my vital signs</a>{% endif %}
+      <div class="small text-muted mt-2 hide-when-sent">Feeling worse? Call <a href="tel:{{ hotline }}">{{ hotline }}</a>.</div>
     </div>
     <details class="card mb-3" id="recs-card"{% if user.role != 'patient' %} open{% endif %}><summary class="card-header">Nearby hospitals</summary>
       <ul class="list-group list-group-flush" id="recs"></ul></details>
-    <details class="card"{% if user.role != 'patient' %} open{% endif %}><summary class="card-header">What happened so far</summary><ul class="list-unstyled p-3 mb-0 timeline" id="logs"></ul></details>
+    <details class="card hide-when-sent"{% if user.role != 'patient' %} open{% endif %}><summary class="card-header">What happened so far</summary><ul class="list-unstyled p-3 mb-0 timeline" id="logs"></ul></details>
   </div>
 </div>
 {% endblock %}
@@ -103,7 +103,7 @@ async function refresh() {
   if (d.hospital && !hospM && !jOn) hospM = L.marker(d.hospital.pos, {icon: App.icon('bi-hospital-fill', '#1d4ed8')}).addTo(map).bindPopup(E(d.hospital.name));
   if (!fitted) { const pts = [patient, d.ambulance && d.ambulance.pos, d.hospital && d.hospital.pos].filter(Boolean);
     if (pts.length > 1) map.fitBounds(pts, {padding: [40, 40]}); else if (pts.length) map.setView(pts[0], 15); fitted = true; }
-  {% if user.role == 'patient' %}document.getElementById('recs-card').classList.toggle('d-none', !!d.ambulance);  // an ambulance is coming: the list is no longer needed
+  {% if user.role == 'patient' %}document.querySelectorAll('#recs-card, .hide-when-sent').forEach(el => el.classList.toggle('d-none', !!d.ambulance));  // ambulance sent: simpler page (live location keeps being shared in the background)
   {% endif %}document.getElementById('recs').innerHTML = (d.recommendations || []).map(h =>
     `<li class="list-group-item small"><b>${E(h.name)}</b> · ${h.distance_km} km{% if user.role != 'patient' %}<br><span class="text-muted">${(h.reasons || []).map(E).join(' · ')}</span>{% endif %}</li>`).join('')
     || '<li class="list-group-item small text-muted">No suggestion yet. The team will choose.</li>';
