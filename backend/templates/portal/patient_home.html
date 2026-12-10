@@ -3,60 +3,85 @@
 {% block h1 %}{% endblock %}
 {% block title %}{% translate "My dashboard" %}{% endblock %}
 {% block content %}
-<h1 class="page-h1 mb-1">{% blocktranslate with name=user.first_name|default:user.username %}Welcome back, {{ name }}{% endblocktranslate %}</h1>
-<p class="page-sub mt-0 mb-3">{% now "l, j F" %}</p>
+<style>
+  .pd-hero{position:relative;overflow:hidden;background:linear-gradient(100deg,#dbeafe 0%,#eef5ff 55%,#e0ecfd 100%);border-radius:18px;padding:18px 22px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  .pd-hero:after{content:"";position:absolute;right:-60px;bottom:-90px;width:420px;height:220px;border-radius:50%;background:rgba(255,255,255,.45)}
+  .pd-doc{width:92px;height:92px;border-radius:50%;background:#bfdbfe;color:#1d4ed8;display:grid;place-items:center;font-size:3rem;flex:none}
+  .pd-hero h1{font-size:1.9rem;font-weight:800;color:#0b2a5b;margin:0}
+  .pd-hero p{margin:2px 0 0;color:#1e3a5f;font-size:1.05rem}
+  .pd-safe{position:relative;z-index:1;margin-left:auto;background:rgba(255,255,255,.65);border-radius:14px;padding:12px 18px;display:flex;align-items:center;gap:12px}
+  .pd-safe i{font-size:2rem;color:#16a34a}.pd-safe b{color:#0b2a5b;display:block}.pd-safe small{color:#1e3a5f}
+  .pd-h2{display:flex;align-items:center;gap:10px;font-size:1.45rem;font-weight:800;color:#0b2a5b;margin:22px 0 12px}
+  .pd-h2 i{color:#1d4ed8}.pd-h2:after{content:"";flex:1;height:1px;background:#cfe0f7;margin-left:12px}
+  .pd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}@media(max-width:1199px){.pd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.pd-grid{grid-template-columns:1fr}}
+  .pd-card{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #e5edf7;border-radius:16px;padding:20px;color:#0f172a;text-decoration:none;box-shadow:0 2px 10px rgba(15,40,90,.05);transition:.15s;position:relative}
+  .pd-card:hover,.pd-card:focus-visible{border-color:#93c5fd;background:#f3f8ff;box-shadow:0 6px 20px rgba(29,78,216,.12)}
+  .pd-card .ic{font-size:2.3rem;color:#1d4ed8;flex:none;width:52px;text-align:center}
+  .pd-card .t{font-weight:700;font-size:1.05rem;display:block}.pd-card .d{color:#475569;font-size:.9rem}
+  .pd-card .go{margin-left:auto;width:30px;height:30px;border-radius:50%;background:#1d4ed8;color:#fff;display:grid;place-items:center;flex:none}
+  .pd-card .bd{position:absolute;top:10px;right:52px;background:#dc2626;color:#fff;border-radius:999px;padding:1px 8px;font-size:.78rem;font-weight:700}
+  .pd-mon{background:#fff;border:1px solid #e5edf7;border-radius:18px;padding:18px;margin-top:20px}
+  .pd-mon-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .pd-mon-h h2{font-size:1.25rem;font-weight:800;color:#0b2a5b;margin:0}.pd-mon-h h2 i{color:#0d9488}
+  .pd-live{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:.9rem;color:#334155}
+  .pd-live .dot{width:10px;height:10px;border-radius:50%;background:#16a34a;display:inline-block}
+  .pd-sim{background:#1d4ed8;color:#fff;border-radius:999px;padding:3px 14px;font-weight:700;font-size:.85rem}
+  .pd-tiles{display:grid;grid-template-columns:repeat(3,1fr) minmax(220px,.9fr);gap:14px}
+  .pd-tile{border:1px solid #e5edf7;border-radius:14px;padding:14px;min-width:0}
+  .pd-tile .top{display:flex;gap:12px;align-items:flex-start}.pd-tile .top i{font-size:2.2rem}
+  .pd-tile .lbl{font-weight:700}.pd-tile .val{font-size:1.9rem;font-weight:800;line-height:1.1}.pd-tile .val small{font-size:1rem;font-weight:500}
+  .pd-tile .st{font-weight:600;margin:6px 0}
+  .pd-quick{background:#e8f1fd;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .pd-quick h3{font-size:1.1rem;font-weight:800;color:#1d4ed8;margin:0 0 4px}
+  @media(max-width:991px){.pd-tiles{grid-template-columns:1fr 1fr}.pd-safe{margin-left:0}}
+  @media(max-width:575px){.pd-tiles{grid-template-columns:1fr}.pd-hero h1{font-size:1.45rem}.pd-doc{width:64px;height:64px;font-size:2.2rem}}
+  [data-bs-theme=dark] .pd-hero{background:linear-gradient(100deg,#13284a,#172f55)}[data-bs-theme=dark] .pd-hero h1,[data-bs-theme=dark] .pd-h2,[data-bs-theme=dark] .pd-mon-h h2,[data-bs-theme=dark] .pd-safe b{color:#e2e8f0}
+  [data-bs-theme=dark] .pd-hero p,[data-bs-theme=dark] .pd-safe small{color:#cbd5e1}[data-bs-theme=dark] .pd-safe{background:rgba(15,23,42,.5)}
+  [data-bs-theme=dark] .pd-card,[data-bs-theme=dark] .pd-mon{background:#0f1b2e;border-color:#1e3350;color:#e2e8f0}[data-bs-theme=dark] .pd-card .d{color:#94a3b8}
+  [data-bs-theme=dark] .pd-tile{border-color:#1e3350}[data-bs-theme=dark] .pd-quick{background:#13284a}[data-bs-theme=dark] .pd-live{color:#cbd5e1}
+</style>
+
+<section class="pd-hero mb-3">
+  <div class="pd-doc" aria-hidden="true"><i class="bi bi-person-heart"></i></div>
+  <div style="position:relative;z-index:1">
+    <h1>{% blocktranslate with name=user.get_full_name|default:user.username %}Welcome, {{ name }}!{% endblocktranslate %}</h1>
+    <p>{% translate "Your health is our priority. Get help anytime you need it." %}</p>
+  </div>
+  <div class="pd-safe"><i class="bi bi-shield-fill-check" aria-hidden="true"></i><div><b>{% translate "Stay safe and healthy" %}</b><small>{% translate "We are here for you 24/7" %}</small></div></div>
+</section>
 
 {% if devices %}{% include "portal/_device_choice.html" %}{% endif %}
-{% if not active %}
-<a class="rpm-alert sos mb-3" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><span><strong>{% translate "Get emergency help" %}</strong> · {% translate "Request urgent medical assistance" %}</span><i class="bi bi-arrow-right ms-auto" aria-hidden="true"></i></a>
-{% else %}
+{% if active %}
 <a class="rpm-alert sos mb-3" href="{% url 'track' active.reference %}"><i class="bi bi-broadcast pulse" aria-hidden="true"></i><span><strong>{% translate "Emergency active" %}</strong> · {% include "_emergency_status.html" with s=active.status %}</span><i class="bi bi-arrow-right ms-auto" aria-hidden="true"></i></a>
 {% endif %}
 
-<h2 class="h6 mb-2">{% translate "My services" %}</h2>
-{% include "portal/_patient_nav.html" %}
+<h2 class="pd-h2"><i class="bi bi-grid" aria-hidden="true"></i> {% translate "My Services" %}</h2>
+<nav class="pd-grid" aria-label="{% translate 'My services' %}">
+  {% url 'patient_tests' as u %}{% translate "Medical tests and results" as t %}{% translate "Request a test, see results" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-clipboard2-plus-fill" title=t desc=d badge=open_tests %}
+  {% url 'request_contact' as u %}{% translate "Talk to a health professional" as t %}{% translate "A doctor or nurse contacts you" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-heart-pulse" title=t desc=d %}
+  {% url 'hospitals' as u %}{% translate "Hospitals near me" as t %}{% translate "Find the closest care" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-hospital-fill" title=t desc=d %}
+  {% url 'disease_list' as u %}{% translate "Diseases and conditions" as t %}{% translate "Symptoms and first aid" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-briefcase-fill" title=t desc=d %}
+  {% url 'assistant' as u %}{% translate "Ask a health question" as t %}{% translate "AI health assistant" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-patch-question-fill" title=t desc=d %}
+  {% url 'notifications' as u %}{% translate "Messages" as t %}{% translate "Updates from your care team" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-chat-left-text-fill" title=t desc=d badge=unread_count %}
+  {% url 'profile' as u %}{% translate "My profile and settings" as t %}{% translate "Personal and medical details" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-person-fill" title=t desc=d %}
+</nav>
 
-<section class="rpm" aria-labelledby="mon-title">
-  <div class="rpm-head">
-    <h2 class="h6 mb-0" id="mon-title"><i class="bi bi-activity" aria-hidden="true"></i> {% translate "My vital monitor" %}</h2>
-    {% with hr=vm.heart_rate_bpm %}{% if hr.value is not None %}<span class="rpm-sync"><span class="dot" aria-hidden="true"></span>{% translate "Last data" %}: {{ hr.at|timesince }}{% if hr.simulated %} <span class="badge badge-sim" title="{% translate 'Demonstration value, not a real measurement' %}">SIM</span>{% endif %}</span>{% endif %}{% endwith %}
+<section class="pd-mon" aria-labelledby="mon-title">
+  <div class="pd-mon-h">
+    <h2 id="mon-title"><i class="bi bi-activity" aria-hidden="true"></i> {% translate "My Vital Monitor" %}</h2>
+    {% with t=vm.temperature_c %}{% if t.value is not None %}<span class="pd-live"><span><span class="dot" aria-hidden="true"></span> {% translate "Live" %}</span><span>{% translate "Last data" %}: {{ t.at|timesince }} {% translate "ago" %}</span>{% if t.simulated %}<span class="pd-sim" title="{% translate 'Demonstration value, not a real measurement' %}">SIM</span>{% endif %}</span>{% endif %}{% endwith %}
   </div>
-
-  <div class="rpm-tiles">
-    {% include "portal/_rpm_tile.html" with v=vm.temperature_c %}
-    {% include "portal/_rpm_tile.html" with v=vm.blood_pressure %}
-    {% include "portal/_rpm_tile.html" with v=vm.respiratory_rate %}
-  </div>
-
-  {% with hr=vm.heart_rate_bpm %}
-  <div class="rpm-main">
-    <div class="rpm-main-top">
-      <span class="rpm-label"><i class="bi bi-heart-pulse" aria-hidden="true"></i> {% translate "Heart rate" %}</span>
-      {% if hr.value is not None %}<span class="rpm-big {% if hr.abnormal %}warn{% endif %}"><i class="bi bi-heart-fill" aria-hidden="true"></i> {{ hr.value }}<small>{{ hr.unit }}</small></span>{% endif %}
-    </div>
-    <div class="rpm-trace">
-      {% if hr.value is not None %}<canvas data-spark="{{ hr.series }}" data-color="{% if hr.abnormal %}#f59e0b{% else %}#0ea5e9{% endif %}" role="img" aria-label="{% translate 'Heart rate trend from your last readings' %}"></canvas>
-      {% else %}<span class="rpm-nosignal">{% translate "No signal" %}</span>{% endif %}
-    </div>
-    <div class="rpm-main-foot">
-      {% if hr.value is not None %}<span class="{% if hr.abnormal %}text-warning{% else %}text-success{% endif %} fw-semibold">{% if hr.abnormal %}{% translate "Check" %}{% else %}{% translate "Normal" %}{% endif %}</span><span class="text-muted">{% translate "Trend of your last readings" %}</span>
-      {% else %}<a class="btn btn-primary btn-sm" href="{% url 'patient_tests' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Measure" %}</a>{% endif %}
+  <div class="pd-tiles">
+    {% include "portal/_pd_tile.html" with v=vm.temperature_c icon="bi-thermometer-half" color="#e11d48" %}
+    {% include "portal/_pd_tile.html" with v=vm.blood_pressure icon="bi-droplet-fill" color="#2563eb" %}
+    {% include "portal/_pd_tile.html" with v=vm.respiratory_rate icon="bi-lungs-fill" color="#16a34a" %}
+    <div class="pd-quick">
+      <h3><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> {% translate "Quick Actions" %}</h3>
+      <a class="btn btn-primary" href="#pvs-title"><i class="bi bi-pencil-square" aria-hidden="true"></i> {% translate "View Details" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      <a class="btn btn-outline-primary bg-white" href="{% url 'patient_tests' %}"><i class="bi bi-bar-chart-fill" aria-hidden="true"></i> {% translate "View History" %}</a>
     </div>
   </div>
-  {% endwith %}
-
-  {% with o=vm.spo2_pct %}
-  <div class="rpm-ox">
-    <span class="rpm-label"><i class="bi bi-lungs" aria-hidden="true"></i> {% translate "Pulse oximeter" %}</span>
-    <div class="rpm-ox-vals">
-      <span><small>SpO₂</small> <b class="{% if o.abnormal %}text-warning{% endif %}">{% if o.value is not None %}{{ o.value }}{% else %}--{% endif %}</b> %</span>
-      <span><small>{% translate "Pulse" %}</small> <b>{% if vm.heart_rate_bpm.value is not None %}{{ vm.heart_rate_bpm.value }}{% else %}--{% endif %}</b> bpm</span>
-      {% if o.value is None %}<a class="rpm-plus" href="{% url 'patient_tests' %}" aria-label="{% translate 'Measure' %}: SpO₂"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>{% endif %}
-    </div>
-  </div>
-  {% endwith %}
 </section>
-{% include "portal/_vital_signs.html" %}
 
-
+<div class="mt-3">{% include "portal/_vital_signs.html" %}</div>
 {% endblock %}

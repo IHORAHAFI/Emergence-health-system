@@ -1,0 +1,10 @@
+{% load i18n %}{# One vital tile. Params: v (vital card dict), icon, color. Values come from the patient's stored readings. #}
+<div class="pd-tile">
+  <div class="top"><i class="bi {{ icon }}" style="color:{{ color }}" aria-hidden="true"></i>
+    <div><div class="lbl">{{ v.label }}</div>
+      <div class="val">{% if v.value is not None %}{{ v.value }} <small>{{ v.unit }}</small>{% else %}--{% endif %}</div></div></div>
+  {% if v.value is not None %}
+  <div class="st {% if v.abnormal %}text-warning{% else %}text-success{% endif %}"><i class="bi {% if v.abnormal %}bi-exclamation-circle-fill{% else %}bi-check-circle-fill{% endif %}" aria-hidden="true"></i> {% if v.abnormal %}{% translate "Check" %}{% else %}{% translate "Normal" %}{% endif %}</div>
+<div style="position:relative;height:56px"><canvas data-spark="{{ v.series }}" data-color="{{ color }}" role="img" aria-label="{{ v.label }} - {% translate 'trend of your last readings' %}"></canvas></div>
+  {% else %}<div class="small text-muted mt-2">{% translate "No reading yet" %} · <a href="{% url 'patient_tests' %}">{% translate "Measure" %}</a></div>{% endif %}
+</div>

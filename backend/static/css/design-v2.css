@@ -263,3 +263,19 @@ html:not([data-bs-theme="dark"]) .pnav-badge:not(.red) { background: var(--link-
 .sidebar nav.nav::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .55); border-radius: 8px; }
 .sidebar nav.nav::-webkit-scrollbar-track { background: transparent; }
 .sidebar nav.nav > * { flex-shrink: 0; }
+
+/* ---- Patient theme: deep-blue sidebar, bright-blue active item and buttons (patients only) ---- */
+body[data-role="patient"] { --accent: #1d4ed8; --accent-soft: #dbeafe; }
+body[data-role="patient"] .sidebar { background: linear-gradient(180deg, #0b2a6b 0%, #0d3a8f 60%, #0b2f78 100%); color: #dbe7ff; border-right: 0; }
+body[data-role="patient"] .sidebar .brand { color: #fff; }
+body[data-role="patient"] .sidebar .brand-mark { color: #ef4444; }
+body[data-role="patient"] .sidebar .nav-link { color: #e6eeff !important; font-size: 1rem; }
+body[data-role="patient"] .sidebar .nav-link:hover { background: rgba(255,255,255,.1); color: #fff !important; }
+body[data-role="patient"] .sidebar .nav-link.active { background: #1d6cf2 !important; color: #fff !important; box-shadow: 0 4px 14px rgba(29,108,242,.45); }
+body[data-role="patient"] .sidebar .nav-link.sos { background: #dc2626; color: #fff; border: 2px solid #fecaca; }
+body[data-role="patient"] .sidebar .nav-section { color: #9db6e8; }
+body[data-role="patient"] .sidebar .user-box { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 14px; color: #fff; margin: .6rem; }
+body[data-role="patient"] .sidebar .user-box, body[data-role="patient"] .sidebar .user-box * { color: #fff; }
+body[data-role="patient"] .app-main { background: #f4f8fe; }
+body[data-role="patient"] .btn-primary { --bs-btn-bg: #1d4ed8; --bs-btn-border-color: #1d4ed8; --bs-btn-hover-bg: #1e40af; --bs-btn-hover-border-color: #1e40af; --bs-btn-active-bg: #1e3a8a; --bs-btn-active-border-color: #1e3a8a; }
+body[data-role="patient"] .btn-outline-primary { --bs-btn-color: #1d4ed8; --bs-btn-border-color: #1d4ed8; --bs-btn-hover-bg: #1d4ed8; --bs-btn-hover-border-color: #1d4ed8; }
