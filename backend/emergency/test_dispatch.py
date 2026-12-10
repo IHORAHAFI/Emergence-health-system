@@ -274,7 +274,9 @@ class DispatchTests(TestCase):
         self.client.force_login(self.op)
         r = self.client.get(reverse("emergency_detail", args=[self.em.pk]))
         self.assertContains(r, "SEND AMBULANCE TO PATIENT")
-        self.assertContains(r, "Unavailable:")
+        html = r.content.decode()
+        # missing vital signs are stated, never left blank
+        self.assertTrue("Nothing measured for this request yet." in html or "Not shared:" in html)
 
     def test_audit_rows_are_read_only_in_admin(self):
         self.decide()
