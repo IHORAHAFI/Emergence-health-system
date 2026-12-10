@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from notifications.models import Notification
 from . import test_methods as tm, test_requests as tr
 from .models import IoTDevice, MedicalTestRequest as R, VitalSignReading
 
@@ -134,12 +135,28 @@ class TestMethodsTests(TestCase):
         req = self.handled(["temperature"])
         self.method(req, "simulated")
         req.refresh_from_db()
+        # Start Simulation only prepares the devices: nothing runs until they are connected and Start Test is pressed
+        self.assertEqual(req.session.status, "ready")
+        self.assertEqual(self.stage(req), "CONNECT_DEVICES")
+        self.client.force_login(self.p1)
+        url = reverse("patient_sim_action", args=[req.reference])
+        r = self.client.post(url, {"action": "start"}, content_type="application/json")
+        self.assertEqual(r.status_code, 400)  # devices not connected yet
+        for d in req.session.devices.all():
+            self.assertEqual(self.client.post(url, {"action": "connect", "device": d.pk},
+                                              content_type="application/json").status_code, 200)
+        r = self.client.post(url, {"action": "start"}, content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        req.session.refresh_from_db()
         self.assertEqual(req.session.status, "running")
         from . import simulation
         for _ in range(3):  # the virtual thermometer transmits every third step
             req.session.__class__.objects.filter(pk=req.session.pk).update(last_tick_at=timezone.now() - timedelta(seconds=60))
             simulation.tick(req.session)
         self.assertTrue(req.readings.filter(source="simulated").exists())
+        self.assertIn("Simulated test started", "".join(Notification.objects.filter(
+            recipient__role="operator").values_list("title", flat=True)))
+        self.assertEqual(self.client.get(reverse("patient_sim_devices", args=[req.reference])).status_code, 200)
         self.method(req, "manual")  # switching away stops the simulation
         req.session.refresh_from_db()
         self.assertEqual(req.session.status, "stopped")
@@ -197,3 +214,50 @@ class TestMethodsTests(TestCase):
         R.objects.filter(pk=other.pk).update(status="testing")
         bad = {"device_identifier": "X:9", "kind": "simulator", "name": "Fake"}
         self.assertEqual(self.reading(other, {"temperature_c": 37.0, "device": bad}).status_code, 400)  # unsupported kind
+
+
+class VirtualSimulationPageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_data", verbosity=0)
+
+    def setUp(self):
+        self.p1, self.p2 = User.objects.get(username="patient1"), User.objects.get(username="patient2")
+        self.op = User.objects.get(username="operator")
+        self.req = tr.create_request(self.p1, ["temperature", "blood_pressure"])
+        tr.accept(self.req, self.op)
+        api = APIClient()
+        api.force_authenticate(self.p1)
+        api.post(f"/api/tests/{self.req.reference}/method/", {"method": "simulated"}, format="json")
+        self.req.refresh_from_db()
+
+    def test_only_the_devices_needed_for_the_tests_are_shown_disconnected(self):
+        self.client.force_login(self.p1)
+        d = self.client.get(reverse("patient_sim_state", args=[self.req.reference])).json()
+        self.assertEqual(sorted(x["kind"] for x in d["devices"]), ["blood_pressure", "thermometer"])
+        self.assertFalse(any(x["connected"] for x in d["devices"]))
+        self.assertFalse(d["all_connected"])
+        self.assertEqual(d["readings"], [])
+
+    def test_other_patients_and_staff_cannot_drive_the_devices(self):
+        for u in (self.p2, self.op):
+            self.client.force_login(u)
+            r = self.client.post(reverse("patient_sim_action", args=[self.req.reference]), {"action": "start"},
+                                 content_type="application/json")
+            self.assertEqual(r.status_code, 404)
+
+    def test_readings_after_start_reach_the_operator_test_page(self):
+        from . import simulation
+        self.client.force_login(self.p1)
+        url = reverse("patient_sim_action", args=[self.req.reference])
+        for dev in self.req.session.devices.all():
+            self.client.post(url, {"action": "connect", "device": dev.pk}, content_type="application/json")
+        self.client.post(url, {"action": "start"}, content_type="application/json")
+        s = self.req.session
+        for _ in range(4):
+            type(s).objects.filter(pk=s.pk).update(last_tick_at=timezone.now() - timedelta(seconds=60))
+            simulation.tick(s)
+        self.assertTrue(self.req.readings.filter(source="simulated").exists())
+        self.client.force_login(self.op)
+        data = self.client.get(reverse("test_data", args=[self.req.reference])).json()
+        self.assertTrue(data["readings"] and all(r["simulated"] for r in data["readings"]))

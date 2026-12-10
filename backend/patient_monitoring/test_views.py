@@ -57,6 +57,73 @@ def patient_test_detail(request, ref):
     return render(request, "monitoring/patient_test_results.html", {"req": req, "data": svc.as_dict(req)})
 
 
+# ------------------------------------------------------------------ patient: virtual simulation IoT devices
+def _patient_own(request, ref):
+    req = _own_request(request.user, ref)
+    if request.user.role != "patient" or req.patient_id != request.user.pk:
+        raise Http404
+    return req
+
+
+@login_required
+def patient_sim_devices(request, ref):
+    """IoT Devices page for a Virtual Simulation test: the required devices, connect them, Start Test."""
+    req = _patient_own(request, ref)
+    if req.method != "simulated" or getattr(req, "session", None) is None:
+        messages.info(request, "Choose Virtual simulation and press Start Simulation first.")
+        return redirect("patient_test_detail", ref=ref)
+    return render(request, "monitoring/patient_sim_devices.html", {"req": req})
+
+
+def _sim_json(req):
+    from . import test_methods as tm
+    req.refresh_from_db()
+    s = req.session
+    st = simulation.state(s, readings=12)
+    labels = {k: v[0] for k, v in R.TESTS.items()}
+    return JsonResponse({
+        "reference": req.reference, "test_status": req.status, "stage": tm.stage(req),
+        "tests": [labels.get(t, t) for t in req.tests], "status": st["status"], "step": st["step"],
+        "devices": [{k: d[k] for k in ("id", "name", "device_id", "kind", "connected", "battery", "values",
+                                       "fields", "transmissions", "last_sent_at", "error")} for d in st["devices"]],
+        "readings": st["readings"], "units": st["units"],
+        "all_connected": all(d["connected"] for d in st["devices"]),
+    })
+
+
+@login_required
+def patient_sim_state(request, ref):
+    req = _patient_own(request, ref)
+    s = getattr(req, "session", None)
+    if s is None:
+        raise Http404
+    if s.status == "running":
+        simulation.tick(s)  # the open page keeps the simulation moving (the scheduler does too)
+    return _sim_json(req)
+
+
+@login_required
+@require_POST
+def patient_sim_action(request, ref):
+    from . import test_methods as tm
+    req = _patient_own(request, ref)
+    try:
+        body = json.loads(request.body or b"{}")
+    except ValueError:
+        body = {}
+    action = body.get("action", "")
+    try:
+        if action in ("connect", "disconnect"):
+            tm.connect_virtual_device(req, request.user, body.get("device"), action == "connect")
+        elif action == "start":
+            tm.start_simulated_test(req, request.user)
+        else:
+            return JsonResponse({"detail": "Unknown action."}, status=400)
+    except tm.MethodError as e:
+        return JsonResponse({"detail": str(e)}, status=400)
+    return _sim_json(req)
+
+
 @login_required
 def test_data(request, ref):
     """JSON for live result pages (polled every few seconds and refreshed on WebSocket nudges)."""

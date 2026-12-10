@@ -184,15 +184,16 @@ def create_session(vp, scenario, started_by, emergency=None, custom=None, speed=
     return s
 
 
-def create_test_session(req, operator, scenario="normal", speed=1.0):
+def create_test_session(req, operator, scenario="normal", speed=1.0, connected=True):
     """IoT session for an existing patient's test request. The patient comes from the request -
-    the operator cannot choose or create one. Only the requested devices are created."""
+    the operator cannot choose or create one. Only the requested devices are created.
+    connected=False: the patient connects each virtual device before pressing Start Test."""
     import secrets
     s = SimulationSession.objects.create(test_request=req, scenario=scenario, speed=speed, started_by=operator,
                                          current=dict(BASELINE))
     for kind, name, prefix, _fields, every in DEVICES:
         if kind in req.device_kinds:
-            VirtualDevice.objects.create(session=s, kind=kind, name=name, every_steps=min(every, 2),
+            VirtualDevice.objects.create(session=s, kind=kind, name=name, every_steps=min(every, 2), connected=connected,
                                          device_id=f"{prefix}-{secrets.token_hex(2).upper()}")
     s.current = measured_values(s, 0)
     s.save(update_fields=["current"])

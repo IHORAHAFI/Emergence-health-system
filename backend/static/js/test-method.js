@@ -27,8 +27,15 @@
         + w.methods.filter(m => m.available).map(m => `<label class="d-block border rounded p-2 mb-1 ${m.available ? '' : 'em-disabled'}"><input type="radio" name="tm-m" value="${m.code}" ${m.available ? '' : 'disabled'} ${w.method === m.code ? 'checked' : ''}>
             ${E(m.label)} <span class="badge text-bg-secondary">${E(m.source)}</span>${m.available ? '' : ' <span class="visually-hidden">Not available.</span><span class="small"> (not possible for this test)</span>'}
             ${m.app_only ? '<br><span class="small text-muted">Only in the mobile app (needs the phone camera and flashlight).</span>' : ''}</label>`).join('')
-        + `</fieldset>${physicalDevices(w)}<button type="button" class="btn btn-primary mt-2" id="tm-go">${w.method ? 'Switch to this method' : 'Use this method'}</button>`;
+        + `</fieldset>${physicalDevices(w)}<button type="button" class="btn btn-primary mt-2" id="tm-go"></button>`;
       $('tm-go').onclick = choose;
+      const label = () => {
+        const m = (box.querySelector('[name=tm-m]:checked') || {}).value;
+        $('tm-go').innerHTML = m === 'simulated' ? '<i class="bi bi-play-circle" aria-hidden="true"></i> Start Simulation'
+          : (w.method ? 'Switch to this method' : 'Use this method');
+      };
+      box.querySelectorAll('[name=tm-m]').forEach(r => r.addEventListener('change', label));
+      label();
       runPanel(w);
     }
     function physicalDevices(w) {
@@ -40,7 +47,11 @@
       const m = (box.querySelector('[name=tm-m]:checked') || {}).value;
       if (!m) return msg('Choose a method first.');
       if (m === 'phone') return msg('Open this request in the mobile app to use the phone camera.');
-      try { d = await api('method/', 'POST', {method: m, device: $('tm-dev') ? $('tm-dev').value : ''}); msg('Method chosen. Follow the steps below.', true); render(); }
+      try {
+        d = await api('method/', 'POST', {method: m, device: $('tm-dev') ? $('tm-dev').value : ''});
+        if (m === 'simulated') { location.href = `/patient/tests/${encodeURIComponent(ref)}/devices/`; return; }  // IoT devices page
+        msg('Method chosen. Follow the steps below.', true); render();
+      }
       catch (e) { msg(e.message); }
     }
     function runPanel(w) {
@@ -60,7 +71,8 @@
           : `<p>Turn your device on and keep it close, then press START TEST and take the measurement. Works in Chrome or Edge.</p>
              <button type="button" class="btn btn-primary" id="tm-ble">START TEST</button> <span id="tm-ble-state" role="status" class="ms-2"></span>`;
       } else if (w.method === 'simulated') {
-        h += '<p>The virtual test devices are sending <b>SIMULATED</b> values. They are demonstration data, not measurements of your body.</p>';
+        h += `<p>Virtual simulation: connect the required virtual IoT devices, then press Start Test. The values are <b>SIMULATED</b> demonstration data, not measurements of your body.</p>
+          <a class="btn btn-primary" href="/patient/tests/${encodeURIComponent(ref)}/devices/"><i class="bi bi-cpu" aria-hidden="true"></i> Open IoT devices</a>`;
       } else if (w.method === 'phone') {
         h += '<p>Open this request in the mobile app and follow the camera steps there.</p>';
       }

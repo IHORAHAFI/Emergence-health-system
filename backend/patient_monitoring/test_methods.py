@@ -21,7 +21,7 @@ SOURCE_LABEL = {"bluetooth": "PHYSICAL_DEVICE", "phone": "PHONE_ESTIMATE", "manu
                 "simulated": "SIMULATED"}
 SOURCE_FOR_METHOD = {"physical": "bluetooth", "phone": "phone", "manual": "manual", "simulated": "simulated"}
 METHOD_LABEL = {"physical": "Physical measurement (your device)", "phone": "Virtual: phone camera estimate",
-                "manual": "Manual entry", "simulated": "Simulated demonstration devices"}
+                "manual": "Manual entry", "simulated": "Virtual simulation (IoT demo devices)"}
 # test code -> device kinds that measure it / USB sensor type
 DEVICE_KINDS = {"heart_rate": ("heart_rate", "pulse_oximeter", "blood_pressure"), "temperature": ("thermometer",),
                 "spo2": ("pulse_oximeter",), "blood_pressure": ("blood_pressure",), "respiratory": ("respiratory",)}
@@ -93,6 +93,9 @@ def stage(req):
         return "REVIEWED"
     if req.status == R.Status.ACCEPTED or not req.method:
         return "WAITING_FOR_PATIENT"
+    session = getattr(req, "session", None) if req.method == "simulated" else None
+    if session is not None and session.status == "ready":
+        return "CONNECT_DEVICES"
     last = req.readings.order_by("-measured_at").first()
     if req.last_failure_at and (last is None or req.last_failure_at > last.received_at):
         return "FAILED"
@@ -104,6 +107,7 @@ def stage(req):
 
 STAGE_TEXT = {"REQUESTED": "Waiting for an operator to handle the request.",
               "WAITING_FOR_PATIENT": "Waiting for the patient to choose how to measure.",
+              "CONNECT_DEVICES": "Virtual simulation ready - the patient is connecting the virtual IoT devices.",
               "MEASUREMENT_IN_PROGRESS": "Measurement in progress.",
               "FAILED": "The last measurement failed. The patient can retry or choose another method.",
               "AWAITING_OPERATOR_REVIEW": "Completed - awaiting operator review.",
@@ -146,14 +150,14 @@ def choose_method(req, patient, method, device=""):
                                        last_failure="", last_failure_at=None)
     req.refresh_from_db()
     if method == "simulated":
+        # Start Simulation only prepares the virtual devices. The patient connects them on the IoT devices page
+        # and presses Start Test (start_simulated_test) - nothing is generated before that.
         from . import simulation
         session = getattr(req, "session", None)
         if session is None or session.status == "stopped":
             if session is not None:
                 session.delete()
-            session = simulation.create_test_session(req, patient, "normal", 1.0)
-        if session.status == "ready":
-            simulation.control(session, "start", patient)
+            simulation.create_test_session(req, patient, "normal", 1.0, connected=False)
     services.audit(patient, req.emergency, "test_method_chosen", f"{req.reference} {method} {device}")
     tr._tell_operators(req, f"Patient chose a method - {req.reference}",
                        f"{req.patient_code} chose {METHOD_LABEL[method]} for {req.test_names}"
@@ -226,3 +230,48 @@ def as_dict(req):
             "last_failure": req.last_failure, "reviewed_by": (req.reviewed_by.get_full_name() or req.reviewed_by.username)
             if req.reviewed_by_id else None, "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
             **(options(req) if req.status in (R.Status.ACCEPTED, R.Status.TESTING) else {"tests": [], "methods": []})}
+
+
+# ------------------------------------------------------------------ virtual simulation (patient side)
+def _sim_session(req, patient):
+    _owner(req, patient)
+    session = getattr(req, "session", None)
+    if req.method != "simulated" or session is None:
+        raise MethodError("Choose Virtual simulation and press Start Simulation first.")
+    return session
+
+
+def connect_virtual_device(req, patient, device_pk, connect=True):
+    """The patient connects (or disconnects) one of the virtual devices required for the test."""
+    from . import simulation
+    session = _sim_session(req, patient)
+    dev = session.devices.filter(pk=device_pk).first()
+    if dev is None:
+        raise MethodError("This device is not part of your test.")
+    try:
+        simulation.device_action(dev, "connect" if connect else "disconnect")
+    except ValueError as e:
+        raise MethodError(str(e))
+    return session
+
+
+def start_simulated_test(req, patient):
+    """Start Test: every required virtual device must be connected. Readings then go to the operators."""
+    from . import simulation, test_requests as tr
+    session = _sim_session(req, patient)
+    missing = [d.name for d in session.devices.all() if not d.connected]
+    if missing:
+        raise MethodError("Connect every device first: " + ", ".join(missing) + ".")
+    if session.status == "running":
+        return session
+    try:
+        simulation.control(session, "start", patient)
+    except ValueError as e:
+        raise MethodError(str(e))
+    services.audit(patient, req.emergency, "simulated_test_started", req.reference)
+    tr._tell_operators(req, f"Simulated test started - {req.reference}",
+                       f"{req.patient_code} connected the virtual devices and started the test ({req.test_names}). "
+                       f"SIMULATED readings are arriving now.")
+    tr.push("operators", "test_request", req, status=req.status)
+    tr.push(f"patient_{req.patient_id}", "test_update", req, status=req.status)
+    return session

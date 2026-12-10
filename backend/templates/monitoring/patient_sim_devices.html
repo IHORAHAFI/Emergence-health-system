@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block h1 %}{% endblock %}
+{% block title %}IoT devices · {{ req.reference }}{% endblock %}
+{% block page_title %}IoT devices{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'patient_tests' %}">{% translate "Medical tests" %}</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'patient_test_detail' req.reference %}">{{ req.reference }}</a></li>
+  <li class="breadcrumb-item active">{% translate "IoT devices" %}</li></ol></nav>
+
+<div class="page-header">
+  <div><h1>{% translate "IoT devices for your test" %}</h1>
+    <p class="subtitle">{{ req.test_names }} · <b>{{ req.reference }}</b> · <span class="badge badge-sim">SIMULATED</span>
+      {% translate "virtual devices - the values are demonstration data, not measurements of your body." %}</p></div>
+</div>
+
+<ol class="sim-steps list-unstyled d-flex flex-wrap gap-2 mb-3" aria-label="{% translate 'Steps' %}">
+  <li class="badge rounded-pill" data-step="connect">1. {% translate "Connect the devices" %}</li>
+  <li class="badge rounded-pill" data-step="start">2. {% translate "Start Test" %}</li>
+  <li class="badge rounded-pill" data-step="run">3. {% translate "Readings sent to the medical team" %}</li>
+</ol>
+
+<div id="sd-msg" role="status" aria-live="polite"></div>
+
+<section class="card mb-3" aria-labelledby="sd-req"><div class="card-body p-3">
+  <h2 class="h6" id="sd-req">{% translate "Devices required for your tests" %}</h2>
+  <div class="row g-3" id="sd-devices"><div class="col-12 text-muted">{% translate "Loading devices..." %}</div></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+    <button type="button" class="btn btn-outline-primary" id="sd-connect-all"><i class="bi bi-bluetooth" aria-hidden="true"></i> {% translate "Connect all" %}</button>
+    <button type="button" class="btn btn-success btn-lg" id="sd-start" disabled><i class="bi bi-play-fill" aria-hidden="true"></i> {% translate "Start Test" %}</button>
+    <span class="small text-muted" id="sd-hint"></span>
+  </div>
+</div></section>
+
+<section class="card mb-3" aria-labelledby="sd-live"><div class="card-body p-3">
+  <h2 class="h6" id="sd-live">{% translate "Live simulated readings" %} <span class="small text-muted" id="sd-status"></span></h2>
+  <p class="small text-muted mb-2">{% translate "Each reading is sent automatically to the operator dashboard for monitoring and review." %}</p>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>{% translate "Time" %}</th><th>{% translate "Device" %}</th><th>{% translate "Values" %}</th></tr></thead>
+    <tbody id="sd-readings"><tr><td colspan="3" class="text-muted">{% translate "No readings yet - connect the devices and press Start Test." %}</td></tr></tbody>
+  </table></div>
+  <a class="btn btn-outline-secondary btn-sm mt-3" href="{% url 'patient_test_detail' req.reference %}"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i> {% translate "Back to my test" %}</a>
+</div></section>
+{% endblock %}
+
+{% block scripts %}{{ block.super }}
+<style>
+  .sim-steps .badge { background: var(--surface-2, #eef2f6); color: var(--muted, #475467); font-weight: 500; padding: .5rem .8rem; }
+  .sim-steps .badge.on { background: var(--accent, #0e9384); color: #fff; }
+  .sim-steps .badge.done { background: #d1fadf; color: #027a48; }
+  .sd-dev { border: 1px solid var(--line, #e4e7ec); border-radius: 12px; padding: .8rem; height: 100%; }
+  .sd-dev.ok { border-color: #12b76a; }
+</style>
+<script>
+(function () {
+  const ref = "{{ req.reference|escapejs }}", E = App.esc, $ = id => document.getElementById(id);
+  const base = "/patient/tests/" + encodeURIComponent(ref) + "/devices/";
+  const LABEL = {temperature_c: 'Temperature', heart_rate_bpm: 'Heart rate', spo2_pct: 'Oxygen (SpO2)',
+                 systolic_mmhg: 'Systolic', diastolic_mmhg: 'Diastolic', respiratory_rate: 'Breathing rate'};
+  let s = null, busy = false;
+  const msg = (t, ok) => { $('sd-msg').innerHTML = t ? `<div class="alert alert-${ok ? 'success' : 'danger'} py-2">${E(t)}</div>` : ''; };
+  async function call(body) {
+    const r = await fetch(base + (body ? 'action/' : 'state.json'), {method: body ? 'POST' : 'GET', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': App.csrf()}, body: body ? JSON.stringify(body) : undefined});
+    const x = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(x.detail || 'Something went wrong.');
+    return x;
+  }
+  const vals = (v, u) => Object.entries(v || {}).filter(([, x]) => x !== null && x !== undefined)
+    .map(([k, x]) => `${E(LABEL[k] || k)} <b>${E(x)}</b> ${E(u[k] || '')}`).join(' · ');
+  function render() {
+    const running = s.status === 'running', open = s.test_status === 'testing';
+    $('sd-devices').innerHTML = s.devices.map(d => `<div class="col-md-6 col-xl-4"><div class="sd-dev ${d.connected ? 'ok' : ''}">
+      <div class="d-flex align-items-start gap-2"><i class="bi bi-cpu fs-4" aria-hidden="true"></i>
+        <div><b>${E(d.name)}</b><div class="small text-muted">${E(d.device_id)} · battery ${E(d.battery)}%</div>
+        <span class="badge mt-1 ${d.connected ? 'text-bg-success' : 'text-bg-secondary'}">${d.connected ? 'Connected' : 'Not connected'}</span></div></div>
+      <div class="small mt-2">Measures: ${E(d.fields.map(f => LABEL[f] || f).join(', '))}</div>
+      ${d.values && Object.keys(d.values).length ? `<div class="small mt-1">Last: ${vals(d.values, s.units)}</div>` : ''}
+      ${d.error ? `<div class="small text-danger mt-1">${E(d.error)}</div>` : ''}
+      ${open ? `<button type="button" class="btn btn-sm ${d.connected ? 'btn-outline-secondary' : 'btn-primary'} mt-2" data-dev="${d.id}" data-act="${d.connected ? 'disconnect' : 'connect'}">${d.connected ? 'Disconnect' : 'Connect'}</button>` : ''}
+    </div></div>`).join('') || '<div class="col-12 text-muted">No device is needed.</div>';
+    $('sd-connect-all').classList.toggle('d-none', s.all_connected || running || !open);
+    $('sd-start').classList.toggle('d-none', running || !open);
+    $('sd-start').disabled = !s.all_connected || busy;
+    $('sd-hint').textContent = !open ? 'This test is no longer running.' : running ? '' : s.all_connected ? 'All devices connected - press Start Test.' : 'Connect every device to enable Start Test.';
+    $('sd-status').textContent = running ? `· running, simulated minute ${s.step}` : `· ${s.status}`;
+    document.querySelectorAll('.sim-steps .badge').forEach(b => {
+      const st = b.dataset.step;
+      b.className = 'badge rounded-pill ' + ((st === 'connect' && s.all_connected) || (st === 'start' && running) ? 'done'
+        : (st === 'connect' && !s.all_connected) || (st === 'start' && s.all_connected && !running) || (st === 'run' && running) ? 'on' : '');
+    });
+    $('sd-readings').innerHTML = s.readings.length ? s.readings.map(r => `<tr><td class="small text-nowrap">${E(new Date(r.at).toLocaleTimeString())}</td>
+      <td class="small">${E(r.device)}</td><td class="small">${vals(Object.fromEntries(Object.keys(LABEL).map(k => [k, r[k]])), s.units)} <span class="badge badge-sim">SIMULATED</span></td></tr>`).join('')
+      : `<tr><td colspan="3" class="text-muted">${running ? 'Waiting for the first transmission...' : 'No readings yet - connect the devices and press Start Test.'}</td></tr>`;
+  }
+  async function act(body, okText) {
+    busy = true;
+    try { s = await call(body); if (okText) msg(okText, true); render(); } catch (e) { msg(e.message); } finally { busy = false; if (s) render(); }
+  }
+  $('sd-devices').addEventListener('click', e => { const b = e.target.closest('[data-dev]'); if (b) act({action: b.dataset.act, device: Number(b.dataset.dev)}); });
+  $('sd-connect-all').onclick = async () => { for (const d of s.devices.filter(x => !x.connected)) await act({action: 'connect', device: d.id}); };
+  $('sd-start').onclick = () => act({action: 'start'}, 'Test started. Simulated readings are being sent to the medical team.');
+  async function refresh() { if (busy) return; try { s = await call(); render(); } catch (e) { msg(e.message); } }
+  refresh();
+  setInterval(refresh, 2000);
+})();
+</script>
+{% endblock %}

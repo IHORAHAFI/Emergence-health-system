@@ -55,6 +55,9 @@ urlpatterns = [
     # medical tests (patient requests -> operator runs IoT test -> results back to patient)
     path("patient/tests/", tests.patient_tests, name="patient_tests"),
     path("patient/tests/<str:ref>/", tests.patient_test_detail, name="patient_test_detail"),
+    path("patient/tests/<str:ref>/devices/", tests.patient_sim_devices, name="patient_sim_devices"),
+    path("patient/tests/<str:ref>/devices/state.json", tests.patient_sim_state, name="patient_sim_state"),
+    path("patient/tests/<str:ref>/devices/action/", tests.patient_sim_action, name="patient_sim_action"),
     path("patient/tests/<str:ref>/data.json", tests.test_data, name="test_data"),
     path("patient/tests/<str:ref>/cancel/", tests.patient_test_cancel, name="patient_test_cancel"),
     path("patient/tests/<str:ref>/complete/", tests.patient_test_complete, name="patient_test_complete"),
