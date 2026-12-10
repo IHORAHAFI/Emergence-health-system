@@ -257,3 +257,9 @@ html:not([data-bs-theme="dark"]) .pnav-badge:not(.red) { background: var(--link-
 @media (max-width: 575.98px) { .table th.text-nowrap { white-space: normal !important; } }
 /* Screen-reader-only labels inside a scrolling table must not widen the page */
 .table-responsive { position: relative; }
+/* Sidebar menu: always one vertical column; scrolls when the screen is short */
+.sidebar nav.nav { flex-wrap: nowrap; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, .55) transparent; }
+.sidebar nav.nav::-webkit-scrollbar { width: 8px; }
+.sidebar nav.nav::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .55); border-radius: 8px; }
+.sidebar nav.nav::-webkit-scrollbar-track { background: transparent; }
+.sidebar nav.nav > * { flex-shrink: 0; }
