@@ -141,7 +141,8 @@
     .op-status.IN-PROGRESS{background:#fef0c7;color:#b54708}.op-status.COMPLETED{background:#d1fadf;color:#027a48}
     .op-prio{font-size:.7rem;font-weight:700;text-transform:uppercase}
     .op-prio.critical{color:#b42318}.op-prio.high{color:#c4320a}.op-prio.medium{color:#b54708}.op-prio.low{color:#027a48}
-    @media (max-width:576px){#op-alarm{right:8px;left:8px;bottom:8px;width:auto}}`;
+    @media (max-width:576px){#op-alarm{right:8px;left:8px;bottom:8px;width:auto;max-height:45vh}
+      #op-alarm .op-head{padding:.45rem .6rem;font-size:.85rem;line-height:1.2}}`;
   document.head.appendChild(style);
 
   function when(iso) { const d = new Date(iso); return d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); }
@@ -167,7 +168,8 @@
   const sbStyle = document.createElement('style');
   sbStyle.textContent = `#op-soundbar{position:fixed;left:16px;bottom:16px;z-index:1089;max-width:min(380px,calc(100vw - 32px))}
     #op-soundbar .sb{border-radius:12px;padding:.5rem .75rem;font-size:.85rem;box-shadow:0 4px 14px rgba(0,0,0,.2)}
-    @media (max-width:576px){#op-soundbar{left:8px;right:8px;bottom:auto;top:64px;max-width:none}}`;
+    @media (max-width:576px){#op-soundbar{left:auto;right:8px;bottom:auto;top:64px;max-width:calc(100vw - 16px)}
+      #op-soundbar .sb-hint{display:none}#op-soundbar .sb-enable{width:auto!important;margin-top:0!important;margin-left:.35rem}#op-soundbar .sb{padding:.35rem .5rem;font-size:.8rem}}`;
   document.head.appendChild(sbStyle);
 
   function renderSound() {
@@ -180,8 +182,8 @@
         <button type="button" class="btn btn-sm btn-dark ms-1 sb-unmute">Unmute</button></div>`;
     } else if (soundState === 'locked' || soundState === 'blocked') {
       html = `<div class="sb bg-danger text-white"><b>${soundState === 'blocked' ? 'Sound was blocked by the browser.' : 'Emergency sound is off.'}</b>
-        Browsers only play sound after you click on the page.
-        <button type="button" class="btn btn-light btn-sm w-100 mt-1 fw-bold sb-enable"><i class="bi bi-volume-up-fill"></i> Enable emergency sound</button></div>`;
+        <span class="sb-hint">Browsers only play sound after you click on the page.</span>
+        <button type="button" class="btn btn-light btn-sm w-100 mt-1 fw-bold sb-enable"><i class="bi bi-volume-up-fill"></i> <span class="sb-hint">Enable emergency sound</span><span class="d-sm-none">Enable</span></button></div>`;
     } else {
       html = `<div class="sb bg-success text-white"><i class="bi bi-volume-up-fill"></i> Emergency sound <b>on</b>
         <button type="button" class="btn btn-sm btn-light ms-1 sb-test">Test</button></div>`;

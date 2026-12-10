@@ -118,7 +118,7 @@
       const dest = toPatient ? "Patient's location" : (s.destination_hospital ? s.destination_hospital.name : '-');
       const rows = [
         ['Ambulance', E(s.ambulance.plate)],
-        ['Journey status', `<span class="badge bg-${color}">${E(label)}</span> <code class="small">${E(s.status)}</code>${s.paused ? ' <span class="badge bg-warning text-dark">PAUSED</span>' : ''}`],
+        ['Journey status', `<span class="badge bg-${color}">${E(label)}</span>${s.paused ? ' <span class="badge bg-warning text-dark">PAUSED</span>' : ''}`],
         ['Pickup location', s.pickup ? `Patient's location (${s.pickup[0].toFixed(5)}, ${s.pickup[1].toFixed(5)})` : '<span class="text-danger">not available</span>'],
         ['Heading to', E(dest)],
         ['Destination hospital', s.destination_hospital ? E(s.destination_hospital.name) : '-'],

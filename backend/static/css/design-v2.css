@@ -247,3 +247,13 @@ html:not([data-bs-theme="dark"]) .pnav-card > .bi,
 html:not([data-bs-theme="dark"]) .pnav-card .pnav-title { color: var(--link-blue); }
 html:not([data-bs-theme="dark"]) .pnav-card:hover, html:not([data-bs-theme="dark"]) .pnav-card:focus-visible { border-color: var(--link-blue); background: var(--link-blue-bg); }
 html:not([data-bs-theme="dark"]) .pnav-badge:not(.red) { background: var(--link-blue); }
+
+/* Flex children must be allowed to shrink, or a long truncated line widens the whole page on phones */
+.flex-grow-1, .flex-fill { min-width: 0; }
+@media (max-width: 575.98px) { .lang-select { font-size: .8rem; padding-left: .5rem; padding-right: 1.5rem; background-position: right .35rem center; min-width: 5.6rem; } }
+/* Long codes and names wrap instead of pushing tables past the phone screen */
+.table td { overflow-wrap: anywhere; }
+.table td .badge { white-space: normal; text-align: left; }
+@media (max-width: 575.98px) { .table th.text-nowrap { white-space: normal !important; } }
+/* Screen-reader-only labels inside a scrolling table must not widen the page */
+.table-responsive { position: relative; }

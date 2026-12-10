@@ -54,7 +54,7 @@ def hospital_list(request):
         qs = qs.filter(specialties__code=request.GET["service"])
     if request.GET.get("ed") == "1":
         qs = qs.filter(has_emergency_unit=True)
-    page = Paginator(qs.distinct(), 12).get_page(request.GET.get("page"))
+    page = Paginator(qs.distinct().order_by("name", "pk"), 12).get_page(request.GET.get("page"))
     params = request.GET.copy()
     params.pop("page", None)
     return render(request, "hospitals/hospital_list.html", {

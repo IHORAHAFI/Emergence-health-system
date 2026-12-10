@@ -148,7 +148,7 @@
 
   <section class="col-lg-6" aria-labelledby="t-e" id="sec-e"><div class="card"><h2 class="h6 card-header mb-0" id="t-e"><i class="bi bi-clock-history" aria-hidden="true"></i> E. Earlier requests</h2><div class="card-body p-3">
     {% for x in previous %}<details class="mb-1"><summary>{{ x.created_at|date:"d M Y" }} · {{ x.get_emergency_type_display }} · {{ x.get_status_display }}</summary>
-      <div class="ps-3">{{ x.description|default:"No description" }}<br>Hospital: {{ x.assigned_hospital.name|default:"None" }} · Ambulance: {{ x.assigned_ambulance.plate_number|default:"None" }}{% if can_dispatch %}<br><a href="{% url 'emergency_detail' x.pk %}">Open {{ x.reference }}</a>{% endif %}</div></details>
+      <div class="ps-3">{{ x.description|default:"No description" }}<br>Hospital: {{ x.assigned_hospital.name|default:"not assigned" }} · Ambulance: {{ x.assigned_ambulance.plate_number|default:"not assigned" }}{% if can_dispatch %}<br><a href="{% url 'emergency_detail' x.pk %}">Open {{ x.reference }}</a>{% endif %}</div></details>
     {% empty %}No earlier requests.{% endfor %}</div></div></section>
 
   <section class="col-lg-6" aria-labelledby="t-f" id="sec-f"><div class="card"><h2 class="h6 card-header mb-0" id="t-f"><i class="bi bi-list-check" aria-hidden="true"></i> F. Activity</h2><div class="card-body p-3">
