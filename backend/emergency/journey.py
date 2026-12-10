@@ -533,9 +533,20 @@ def state(j, now=None):
             "remaining_real_s": route["duration_s"] * (1 - frac),   # routing estimate, free-flow, no live traffic
             "sim_duration_s": dur, "sim_elapsed_s": el, "sim_remaining_s": dur - el,
         }
-    elif j.status in (J.ARRIVED_AT_PATIENT, J.PICKING_UP_PATIENT):
-        data["pickup_remaining_s"] = (max(j.pickup_seconds - elapsed(j, now), 0)
-                                      if j.status == J.PICKING_UP_PATIENT else None)
+    else:
+        if j.status in (J.ARRIVED_AT_PATIENT, J.PICKING_UP_PATIENT):
+            data["pickup_remaining_s"] = (max(j.pickup_seconds - elapsed(j, now), 0)
+                                          if j.status == J.PICKING_UP_PATIENT else None)
+        # Not moving right now: still give the figures, from the routing result (never invented)
+        nxt = (j.route_to_hospital if j.status in (J.ARRIVED_AT_PATIENT, J.PICKING_UP_PATIENT)
+               else j.route_to_patient if j.status not in (J.ARRIVED_AT_HOSPITAL, J.CANCELLED, J.FAILED) else None)
+        if j.status == J.ARRIVED_AT_HOSPITAL:
+            data["still"] = {"remaining_m": 0, "remaining_real_s": 0, "sim_remaining_s": 0, "note": "arrived"}
+        elif nxt and nxt.get("distance_m") is not None:
+            wait = data.get("pickup_remaining_s") or 0
+            data["still"] = {"remaining_m": nxt["distance_m"], "remaining_real_s": nxt["duration_s"],
+                             "sim_remaining_s": sim_duration(nxt, j.sim_speedup) + wait,
+                             "note": "next leg, after pickup" if nxt is j.route_to_hospital else "route ready"}
     return data
 
 

@@ -122,9 +122,13 @@
         ['Pickup location', s.pickup ? `Patient's location (${s.pickup[0].toFixed(5)}, ${s.pickup[1].toFixed(5)})` : '<span class="text-danger">not available</span>'],
         ['Heading to', E(dest)],
         ['Destination hospital', s.destination_hospital ? E(s.destination_hospital.name) : '-'],
+        ...(!leg && s.still ? [
+          ['Remaining distance', `${km(s.still.remaining_m)} <span class="text-muted small">(${E(s.still.note)})</span>`],
+          ['Estimated arrival', `${mins(s.still.remaining_real_s)} <span class="text-muted small">real-world estimate from the routing service (no live traffic)</span>`],
+          ['Simulated arrival', `${mins(s.still.sim_remaining_s)}`]] : [
         ['Remaining distance', leg ? `<span data-j="remaining">${km(leg.remaining_m)}</span> <span class="text-muted small">(road route)</span>` : '-'],
         ['Estimated arrival', leg ? `<span data-j="eta_real">${mins(leg.remaining_real_s)}</span> <span class="text-muted small">real-world estimate from the routing service (no live traffic)</span>` : '-'],
-        ['Simulated arrival', leg ? `<span data-j="eta_sim">${mins(leg.sim_remaining_s)}</span> <span class="text-muted small">marker runs ${s.sim_speedup}x faster</span>` : (s.pickup_remaining_s != null ? `pickup ends in ${mins(s.pickup_remaining_s)}` : '-')],
+        ['Simulated arrival', leg ? `<span data-j="eta_sim">${mins(leg.sim_remaining_s)}</span> <span class="text-muted small">marker runs ${s.sim_speedup}x faster</span>` : (s.pickup_remaining_s != null ? `pickup ends in ${mins(s.pickup_remaining_s)}` : '-')],]),
         ['Simulation status', '<span class="badge badge-sim">SIMULATED</span> not a real vehicle position'],
       ];
       panel.innerHTML = `<table class="table table-sm small mb-1"><tbody>${rows.map(r => `<tr><th class="text-nowrap">${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</tbody></table>`
