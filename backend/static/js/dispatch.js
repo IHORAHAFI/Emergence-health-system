@@ -61,12 +61,13 @@
       const open = ['pending', 'assigned'].includes(d.status);
       $('dsp-send').classList.toggle('d-none', !open); $('dsp-assess').classList.toggle('d-none', !open);
       $('dsp-replace-box').classList.toggle('d-none', !d.assignment);
-      const rows = d.ambulances.map(x => `<label class="d-block border rounded p-2 mb-1 em-choice ${x.eligible ? '' : 'em-disabled'}">
+      const free = d.ambulances.filter(x => x.eligible);  // only ambulances that can be sent are listed
+      const rows = free.map(x => `<label class="d-block border rounded p-2 mb-1 em-choice ${x.eligible ? '' : 'em-disabled'}">
         <input type="radio" name="dsp-amb" value="${x.id}" ${x.eligible ? '' : 'disabled'} ${x.id === chosen ? 'checked' : ''}>${x.eligible ? '' : ' <span class="visually-hidden">Not available:</span>'}
         <b>${E(x.plate)}</b> ${E(x.type)} · ${E(x.status_display)}${x.distance_km != null ? ` · ${x.distance_km} km in a straight line` : ''}
         ${x.position_simulated ? '<span class="badge badge-sim">SIMULATED POSITION</span>' : ''}
         <br><span class="text-muted">${E(x.hospital || 'No base hospital')} · Driver: ${E(x.driver || 'not recorded')}</span>
-        ${x.recommended ? `<br><span class="text-success">Recommended: ${E(x.why)}</span>` : ''}</label>`).join('') || '<span class="text-muted">No ambulances.</span>';
+        ${x.recommended ? `<br><span class="text-success">Recommended: ${E(x.why)}</span>` : ''}</label>`).join('') || '<span class="text-muted">No ambulance is available right now.</span>';
       const focused = document.activeElement && document.activeElement.name === 'dsp-amb';
       if ($('dsp-list')._h !== rows) { $('dsp-list').innerHTML = rows; $('dsp-list')._h = rows; }  // do not rebuild under the keyboard focus
       if (focused) { const c = $('dsp-list').querySelector('input:checked'); if (c) c.focus(); }
