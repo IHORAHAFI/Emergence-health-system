@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block h1 %}{% endblock %}
+{% block title %}Medical information{% endblock %}
+{% block page_title %}Medical information{% endblock %}
+{% block content %}
+<style>
+  .mi-head{background:#e8f1fd;border:1px solid #d6e5fb;border-radius:16px;padding:18px 22px;display:flex;gap:16px;align-items:center}
+  .mi-head .ic{width:52px;height:52px;border-radius:50%;background:#1d4ed8;color:#fff;display:grid;place-items:center;font-size:1.6rem;flex:none}
+  .mi-head h1{font-size:1.9rem;font-weight:800;color:#0b2a5b;margin:0}
+  .mi-warn{background:#fdecec;border:1px solid #f6c9c9;color:#b91c1c;border-radius:14px;padding:12px 18px}
+  .mi-side{border-radius:16px;padding:16px}
+  .mi-side h2{font-size:1.05rem;font-weight:800;color:#0b2a5b}
+  .mi-cat{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:#1e293b;text-decoration:none}
+  .mi-cat:hover{background:#f1f5fb}
+  .mi-cat.active{background:#dbe8fb;color:#1d4ed8;font-weight:700}
+  .mi-cat .n{margin-left:auto;background:#eef2f7;border-radius:50%;min-width:24px;height:24px;display:grid;place-items:center;font-size:.75rem;color:#475569}
+  .mi-card{border-radius:16px;padding:18px;text-align:center;height:100%;display:flex;flex-direction:column;align-items:center;transition:box-shadow .15s}
+  .mi-card:hover{box-shadow:0 6px 22px rgba(15,40,90,.12)}
+  .mi-bubble{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;font-size:2.6rem;margin-bottom:10px}
+  .mi-card h2{font-size:1.2rem;font-weight:800;color:#0b2a5b;margin-bottom:6px}
+  .mi-pill{border-radius:999px;padding:3px 12px;font-size:.8rem;margin-bottom:10px}
+  .mi-card p{text-align:left;color:#334155;font-size:.92rem;min-width:0}
+  .mi-more{margin-top:auto;background:#e8f1fd;color:#1d4ed8;border-radius:10px;padding:7px 16px;font-weight:600;font-size:.9rem}
+  [data-bs-theme=dark] .mi-head{background:#132444;border-color:#1e3a66}[data-bs-theme=dark] .mi-head h1,[data-bs-theme=dark] .mi-card h2,[data-bs-theme=dark] .mi-side h2{color:#e2e8f0}
+  [data-bs-theme=dark] .mi-card p,[data-bs-theme=dark] .mi-cat{color:#cbd5e1}[data-bs-theme=dark] .mi-cat.active,[data-bs-theme=dark] .mi-more{background:#1e3a66;color:#bfdbfe}
+  [data-bs-theme=dark] .mi-warn{background:#3b1418;border-color:#7f1d1d;color:#fecaca}
+</style>
+<div class="mi-head mb-3">
+  <div class="ic"><i class="bi bi-info-lg"></i></div>
+  <div class="flex-grow-1"><h1>Medical Information</h1><div class="small">Plain-language summaries of trusted public sources (WHO, NHS). For information only - not a diagnosis or treatment plan.</div></div>
+  {% if reviewer %}<a class="btn btn-primary" href="{% url 'disease_new' %}"><i class="bi bi-plus-lg"></i> Add entry</a>{% endif %}
+</div>
+<div class="mi-warn mb-3"><i class="bi bi-exclamation-triangle-fill"></i> If you or someone else has emergency warning signs, do not keep reading - {% if user.role == 'patient' %}<a class="fw-bold text-danger text-decoration-underline" href="{% url 'request_emergency' %}">request emergency help</a> or {% endif %}call <b>{{ hotline }}</b>.</div>
+{% if reviewer and pending_count %}<div class="alert alert-info small"><i class="bi bi-info-circle"></i> <b>{{ pending_count }}</b> entr{{ pending_count|pluralize:"y is,ies are" }} pending clinical review. <a href="?review=pending">Review them</a>.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-lg-4 col-xl-3">
+    <form method="get" class="card mi-side mb-3"><h2><label for="q"><i class="bi bi-search text-primary"></i> Search Diseases</label></h2>
+      <div class="input-group"><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="e.g. fever, malaria"><button class="btn btn-primary" aria-label="Search"><i class="bi bi-search"></i></button></div>
+      {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+    </form>
+    <nav class="card mi-side" aria-label="Categories"><h2><i class="bi bi-grid text-primary"></i> Categories</h2>
+      <a class="mi-cat {% if not category %}active{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}"><i class="bi bi-folder-fill text-primary"></i> All Categories</a>
+      {% for c, label, n, icon, color in categories %}<a class="mi-cat {% if category == c %}active{% endif %}" href="?category={{ c }}{% if q %}&q={{ q|urlencode }}{% endif %}"><i class="bi {{ icon }}" style="color:{{ color }}"></i><span>{{ label }}</span><span class="n">{{ n }}</span></a>{% endfor %}
+    </nav>
+  </div>
+  <div class="col-lg-8 col-xl-9">
+    <div class="row g-3">
+    {% for d in page %}
+      <div class="col-sm-6 col-xxl-4"><div class="card mi-card">
+        <div class="mi-bubble" style="background:{{ d.color }}1f;color:{{ d.color }}" aria-hidden="true"><i class="bi {{ d.icon }}"></i></div>
+        <h2>{{ d.name }}</h2>
+        <span class="mi-pill" style="background:{{ d.color }}1a;color:{{ d.color }}">{{ d.get_category_display }}</span>
+        <p>{{ d.description|truncatechars:140 }}</p>
+        <a class="mi-more text-decoration-none" href="{% url 'disease_detail' d.slug %}"><i class="bi bi-file-earmark-text"></i> View Details <i class="bi bi-arrow-right"></i><span class="visually-hidden"> about {{ d.name }}</span></a>
+      </div></div>
+    {% empty %}<div class="col-12"><div class="card p-4 text-center text-muted">No entries found{% if q %} for "{{ q }}"{% endif %}. You can also <a href="{% url 'assistant' %}">ask the AI medical assistant</a>.</div></div>{% endfor %}
+    </div>
+    {% include "portal/_pager.html" %}
+  </div>
+</div>
+{% endblock %}

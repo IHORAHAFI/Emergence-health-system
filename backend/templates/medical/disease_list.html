@@ -18,7 +18,7 @@
     </form>
     <div class="card p-2"><div class="section-title px-2 pt-2">Categories</div>
       <a class="cat-link {% if not category %}active{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}">All categories</a>
-      {% for c, label, n in categories %}<a class="cat-link {% if category == c %}active{% endif %}" href="?category={{ c }}{% if q %}&q={{ q|urlencode }}{% endif %}"><span>{{ label }}</span><span class="text-muted small">{{ n }}</span></a>{% endfor %}
+      {% for c, label, n, icon, color in categories %}<a class="cat-link {% if category == c %}active{% endif %}" href="?category={{ c }}{% if q %}&q={{ q|urlencode }}{% endif %}"><span>{{ label }}</span><span class="text-muted small">{{ n }}</span></a>{% endfor %}
     </div>
   </div>
   <div class="col-lg-9">

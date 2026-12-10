@@ -28,6 +28,24 @@ def _visible(user):
     return Disease.objects.all()
 
 
+# Icon + colour per category, and a more specific icon for some diseases (Bootstrap Icons, no images)
+CATEGORY_LOOK = {
+    "infectious": ("bi-virus", "#16a34a"), "cardiovascular": ("bi-heart-pulse-fill", "#dc2626"),
+    "respiratory": ("bi-lungs-fill", "#0891b2"), "neurological": ("bi-activity", "#7c3aed"),
+    "injuries": ("bi-bandaid-fill", "#ea580c"), "childhood": ("bi-emoji-smile-fill", "#d97706"),
+    "metabolic": ("bi-droplet-half", "#2563eb"), "pregnancy": ("bi-person-hearts", "#db2777"),
+}
+NAME_ICON = [("malaria", "bi-bug-fill"), ("road", "bi-car-front-fill"), ("burn", "bi-fire"),
+             ("diabetes", "bi-droplet-fill"), ("stroke", "bi-lightning-charge-fill"), ("bleeding", "bi-droplet-fill"),
+             ("asthma", "bi-wind"), ("measles", "bi-emoji-dizzy-fill"), ("cholera", "bi-cup-straw")]
+
+
+def _look(d):
+    icon, color = CATEGORY_LOOK.get(d.category, ("bi-journal-medical", "#1d4ed8"))
+    n = d.name.lower()
+    return next((i for k, i in NAME_ICON if k in n), icon), color
+
+
 def disease_list(request):
     qs = _visible(request.user)
     q = request.GET.get("q", "").strip()
@@ -42,9 +60,16 @@ def disease_list(request):
     params = request.GET.copy()
     params.pop("page", None)
     base = _visible(request.user)
-    categories = [(c, label, base.filter(category=c).count()) for c, label in Disease.Category.choices]
-    return render(request, "medical/disease_list.html", {
-        "page": Paginator(qs, 12).get_page(request.GET.get("page")), "q": q, "category": cat,
+    categories = [(c, label, base.filter(category=c).count(), *CATEGORY_LOOK.get(c, ("bi-journal-medical", "#1d4ed8")))
+                  for c, label in Disease.Category.choices]
+    page = Paginator(qs.order_by("name"), 12).get_page(request.GET.get("page"))
+    for d in page:
+        d.icon, d.color = _look(d)
+    # patients get the illustrated card layout; staff keep the plain list with review tools
+    tpl = "medical/disease_list_patient.html" if request.user.is_authenticated and request.user.role == "patient" \
+        else "medical/disease_list.html"
+    return render(request, tpl, {
+        "page": page, "q": q, "category": cat,
         "categories": categories, "params": params.urlencode(), "reviewer": can_review(request.user),
         "pending_count": Disease.objects.filter(review_status="pending").count(),
         "hidden_count": 0})
