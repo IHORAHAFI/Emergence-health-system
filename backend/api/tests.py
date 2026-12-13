@@ -96,10 +96,9 @@ class PatientApiTests(APITestCase):
 
     def test_library_and_assistant(self):
         lst = self.client.get("/api/diseases/").data
-        self.assertTrue(all(d["reviewed"] for d in lst))
-        if lst:
-            d = self.client.get(f"/api/diseases/{lst[0]['slug']}/").data
-            self.assertIn("symptoms", d)
+        self.assertTrue(lst and all("reviewed" in d for d in lst))  # patients see every entry, with its review status
+        d = self.client.get(f"/api/diseases/{lst[0]['slug']}/").data
+        self.assertIn("symptoms", d)
         r = self.client.post("/api/assistant/ask/", {"question": "What are the signs of a stroke?"}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertIn("disclaimer", r.data)
