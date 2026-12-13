@@ -81,6 +81,7 @@ class KnowledgeDocument(models.Model):
         CORPUS = "corpus", "Corpus file (medical_rag/corpus)"
         BUILTIN = "builtin", "Built-in first-aid notes"
         LIBRARY = "library", "Disease library entry"
+        MEDLINE = "medline", "MedlinePlus health topic"
         ADMIN = "admin", "Added in admin"
 
     class Review(models.TextChoices):

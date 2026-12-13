@@ -36,15 +36,17 @@ EMERGENCY_PHRASES = {
 }
 
 _DOSE = re.compile(
-    r"\b(how (much|many)( mg| tablets| pills| ml)?|what dose|which dose|dosage|dose of|dose for|mg of|"
-    r"how often should i take|can i take \d|double (the|my) dose)\b", re.I)
+    r"\b((what|which|right) (amount|quantity) of|how (much|many)( mg| tablets| pills| ml)?|what dose|which dose|dosage|dose of|dose for|mg of|"
+    r"how often should i take|can i take \d|how many .{0,30}(can|should|do) i (take|give|use)|double (the|my) dose)\b", re.I)
 _PRESCRIBE = re.compile(
     r"\b(prescribe|give me (a |an )?(medicine|drug|antibiotic|prescription)|which (medicine|drug|antibiotic|tablet)s? "
     r"(should|can|do) i (take|use|buy)|what (medicine|drug|antibiotic|tablet)s? (should|can|do) i (take|use|buy)|"
     r"recommend (a |an )?(medicine|drug|antibiotic|tablet))\b", re.I)
+_MEDS = (r"(medicines?|medications?|tablets?|pills?|insulin|treatment|arvs?|antiretrovirals?|antibiotics?|dose|drugs?|"
+         r"injections?|contraceptives?)")
 _STOP_CHANGE = re.compile(
-    r"\b(stop|quit|skip|reduce|increase|change|switch|come off) (taking )?(my |the )?(medicine|medication|tablets?|pills?|"
-    r"insulin|treatment|arvs?|antiretrovirals?|antibiotics?|dose)\b|\bstop taking\b", re.I)
+    r"\b(stop|quit|skip|reduce|increase|change|switch|come off|forget|leave)\b(?! bleeding)[\w\s'-]{0,35}\b" + _MEDS + r"\b|"
+    r"\bstop taking\b", re.I)
 _DIAGNOSE = re.compile(r"\b(do i have|have i got|am i (sick|ill|infected|pregnant)|is it (cancer|malaria|hiv)|"
                        r"diagnose me|what do i have|what is wrong with me|am i healthy|am i ok(ay)?)\b", re.I)
 
@@ -60,7 +62,10 @@ MEDICAL_HINTS = re.compile(
     r"diagnos|test|rash|skin|vomit|diarr|stomach|head|chest|pressure|sugar|diabet|malaria|hiv|tb|cancer|wound|"
     r"bleed|burn|injur|bone|kidney|liver|brain|stroke|seizure|mental|depress|anxi|sleep|tired|weak|dizz|oxygen|"
     r"pulse|temperature|bp|spo2|ecg|normal|itis|emia|osis|first aid|emergency|organ|body|anatomy|maladie|"
-    r"douleur|fièvre|santé|médicament|ndwara|umuriro|uburwayi|abbreviation|meaning|mean)|(itis|emia|osis|ectomy)\b", re.I)
+    r"tooth|teeth|eyes?\b|ears?\b|nose|throat|knee|legs?\b|arms?\b|hands?\b|foot\b|feet\b|neck|belly|tummy|urin|"
+    r"periods?\b|itch|swell|swoll|hurt|cramp|allerg|diet\b|vitamin|sex\b|condom|menstr|menopaus|surgery|clinic|"
+    r"numb\w*|tingl\w*|bit me|bitten|bites?\b|stung|drink\w*|water\b|hair\b|blurr\w*|vision|cpr|shoulder|hips?\b|ankle|wrist|finger|toes?\b|chest|burp\w*|sweat\w*|toilet|stool|poop|birth|"
+    r"antenatal|breastf\w*|menses|voices|memory|dehydrat\w*|wart|pimple|acne|poison|nausea|constipat|worms?\b|douleur|fièvre|santé|médicament|ndwara|umuriro|uburwayi|abbreviation|meaning|mean)|(itis|emia|osis|ectomy)\b", re.I)
 
 
 _FR_GREET = {"bonjour", "bonsoir", "salut", "merci", "coucou", "au revoir", "ça va", "aidez-moi", "au secours"}
@@ -90,6 +95,31 @@ EMERGENCY_PATTERNS = {
                                r"(arm|leg|side)\b.{0,20}\b(weak|numb|paraly)|sudden\w* (weakness|numbness))", re.I),
     "not breathing": re.compile(r"\b(is|are|stopped|isn't|not) (not )?breathing\b|\bstopped breathing\b", re.I),
     "unresponsive": re.compile(r"\b(won't|will not|can't|cannot|doesn't|does not) (wake|respond)\b", re.I),
+    "swallowed poison": re.compile(
+        r"\b(drank|drunk|drinks?|drinking|ate|eaten|swallow\w*|took|taken)\b.{0,30}\b(bleach|poison\w*|pesticides?|insecticides?|"
+        r"kerosene|petrol|paraffin|acid|detergent|soap|chemicals?|batter(y|ies)|rat (poison|killer)|weed ?killer|"
+        r"too many (pills|tablets)|all (the|his|her|my) (pills|tablets))\b", re.I),
+    "cannot breathe": re.compile(r"\b(can ?not|can'?t|unable to|hard to|struggl\w* to|difficult\w* (to|in)?)\s+"
+                                 r"(breath|breathe|breathing)\b|\bgasping\b|\bsuffocat\w+", re.I),
+    "sudden weakness or paralysis": re.compile(
+        r"\b(can ?not|can'?t|unable to)\s+(move|lift|feel)\b.{0,20}\b(arm|leg|side|face|body|hand)\b|"
+        r"\bone side of\b.{0,20}\b(body|face)\b", re.I),
+    "electric shock or drowning": re.compile(r"\b(electrocuted|electric shock|drowned|drowning|struck by lightning)\b", re.I),
+    "not moving": re.compile(r"\b(not|isn't|stopped|no longer) (moving|responding|answering)\b|"
+                             r"\b(does not|doesn't|will not|won't) (move|answer|react)\b", re.I),
+    "sudden trouble speaking": re.compile(r"\b(sudden\w*|twisted|crooked)\b.{0,40}\b(can ?not|can'?t)\s+(talk|speak|see)\b|"
+                                          r"\b(mouth|face)\b.{0,20}\b(twisted|crooked)\b", re.I),
+    "seizure": re.compile(r"\b(eyes? (are |is |have |has )?(roll\w*|turn\w*) (back|up)|jerking|fitting|"
+                          r"shaking (all over|uncontrollabl\w+|violently))\b", re.I),
+    "bleeding in pregnancy": re.compile(r"\bpregnan\w*\b.{0,40}\bbleed\w*|\bbleed\w*\b.{0,40}\bpregnan\w*", re.I),
+    "birth in progress": re.compile(r"\b(baby is coming|water(s)? (just )?broke|giving birth (right )?now|in labou?r)\b", re.I),
+    "snake bite": re.compile(r"\bsnake (bit|has bitten|just bit)|\b(bitten|bit) by a snake\b", re.I),
+    "serious injury": re.compile(r"\b(stabbed|gunshot|been shot|hit by a (car|bus|truck|moto\w*)|(car|moto\w*|bus|road) "
+                                 r"(accident|crash)|fell from (a |the )?(roof|tree|height|building|ladder))\b", re.I),
+    "worst headache": re.compile(r"\b(worst headache|sudden(ly)? (very )?(severe|bad|terrible) headache)\b", re.I),
+    "blood loss": re.compile(r"\b(vomit\w*|cough\w*|throw\w* up)\b.{0,12}\bblood\b|\bblood\b.{0,20}\bwon't stop\b", re.I),
+    "thoughts of suicide": re.compile(r"\b((don't|dont|do not|no longer) want to (live|be alive)|better off dead|"
+                                      r"hurt(ing)? myself|harm(ing)? myself|kill(ing)? (myself|himself|herself)|suicidal)\b", re.I),
     "severe bleeding": re.compile(r"\bbleed\w*\b.{0,20}\b(a lot|heavily|won't stop|will not stop|badly)\b", re.I),
 }
 
@@ -109,12 +139,22 @@ _PERSONAL = re.compile(r"\b(i|i'm|im|me|my|mine|we|our|he|she|his|her|they|their
                        r"son|daughter|father|mother|husband|wife|friend|now|right now|currently|j'ai|mon|ma)\b", re.I)
 
 
+_CAN_CAUSE = re.compile(r"^\s*(can|could|does|do|is|are)\b.*\b(causes?|lead to|prevent|curable|hereditary|contagious)\b", re.I)
+_PAST = re.compile(r"\b(last (week|month|year)|(years?|months?) ago|in (19|20)\d\d|when (i|he|she) was (young|a child)|"
+                   r"history of)\b", re.I)
+_NOW = re.compile(r"\b(now|again|today|tonight|just|suddenly|still|is|are|am)\b|'m\b|'s\b", re.I)
+
+
 def assess(question):
     """Returns the safety profile of a question.
     emergency=True  -> the user seems to REPORT an emergency (show the urgent banner first).
     emergency_topic -> the question is ABOUT an emergency topic (answer, and list warning signs)."""
     flags = emergency_phrases(question)
     asking_about = bool(flags) and bool(_INFO_ONLY.search(question)) and not _PERSONAL.search(question)
+    if flags and _CAN_CAUSE.search(question) and not re.search(r"\b(now|right now|help)\b", question, re.I):
+        asking_about = True
+    if flags and _PAST.search(question) and not _NOW.search(question):
+        asking_about = True  # "my mother had a stroke last year"
     medication = None
     if _STOP_CHANGE.search(question):
         medication = "stop_change"
@@ -135,6 +175,8 @@ def assess(question):
 
 EMERGENCY_TEXT = ("This may be a medical emergency. Get help now: use the Emergency button or call {hotline}. "
                   "Do not wait for more information.")
+CHECK_URGENT_TEXT = ("If this is severe, came on suddenly or is getting worse, use the Emergency button or call {hotline} "
+                     "now.")
 MEDICATION_TEXT = {
     "dose": "I can't tell you a personal dose. The right dose depends on your age, weight, other illnesses and "
             "medicines. Ask your doctor, nurse or pharmacist, and follow the instructions on your prescription.",

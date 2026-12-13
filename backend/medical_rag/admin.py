@@ -75,10 +75,33 @@ class AssistantFeedbackAdmin(admin.ModelAdmin):
 
 @admin.register(ModelVersion)
 class ModelVersionAdmin(admin.ModelAdmin):
-    """Read-only: models are approved / rolled back with management commands so the evaluation gate always runs."""
+    """Read-only, except for the approve / reject actions. Both use the same registry functions as the management
+    commands, so a model whose evaluation failed or whose file changed can never be activated from here."""
+    actions = ["approve_model", "reject_model"]
     list_display = ("kind", "version", "status", "approved_by", "approved_at", "created_at")
     list_filter = ("kind", "status")
     readonly_fields = [f.name for f in ModelVersion._meta.fields]
+
+    def _apply(self, request, qs, action, done):
+        from django.contrib import messages
+
+        from ai_training.registry import RegistryError
+        for mv in qs:
+            try:
+                action(mv, request.user)
+                self.message_user(request, f"{mv.kind} {mv.version} {done}.")
+            except (RegistryError, OSError) as e:
+                self.message_user(request, f"{mv.kind} {mv.version}: {e}", messages.ERROR)
+
+    @admin.action(description="Approve and start using this model")
+    def approve_model(self, request, qs):
+        from ai_training import registry
+        self._apply(request, qs, registry.approve, "approved - the assistant uses it now")
+
+    @admin.action(description="Reject this model")
+    def reject_model(self, request, qs):
+        from ai_training import registry
+        self._apply(request, qs, registry.reject, "rejected")
 
     def has_add_permission(self, request):
         return False

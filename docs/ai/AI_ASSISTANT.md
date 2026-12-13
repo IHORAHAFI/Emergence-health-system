@@ -55,6 +55,31 @@ AI components and what each one is:
 
 Feedback is reviewed in Django admin → *Assistant feedbacks* (mark correct / incorrect / unsafe).
 
+## Update of 13 December 2026: wider knowledge, retrained classifier
+
+- **Knowledge:** 1,016 MedlinePlus health topics (US National Library of Medicine, public-domain summaries, file of
+  12 December 2026, SHA-256 in `corpus/medlineplus.json.gz`) added to the 87 existing documents. US phone numbers are
+  replaced by 912 or removed. All are still "pending clinical review". Refresh: download the topics zip from
+  medlineplus.gov/xml.html, then `manage.py build_medlineplus_corpus <zip>` and `manage.py ingest_medical_docs`.
+- **Understanding:** `wording.py` (everyday, French and some Kinyarwanda words -> medical terms, spelling), follow-up
+  questions, two-topic comparisons, several questions in one message, and wider emergency patterns.
+- **Optional with a Claude key:** `llm.search_terms` turns a question in any language into English search words.
+- **Classifier `intent-20261213-134608`:** 3,885 rows, test accuracy 0.894, macro-F1 0.829, emergency recall 0.977,
+  emergency precision 0.712. The gate now also limits false alarms on health questions (max 3 %). When the model is
+  unsure (below 0.5) the answer is given with a short "if this is severe..." line instead of the red banner.
+  It ships as a CANDIDATE: approve it in Django admin > Model versions. Until then the rules are used.
+
+Questions answered correctly (`manage.py evaluate_patient_questions --split ...`; all written by the project team):
+
+| set of 40 questions | before | first run after the work | now, model active |
+|---|---|---|---|
+| heldout | 13 | 35 | 40 |
+| fresh | 17 | 29 | 40 |
+| final | 11 | **31** | 37 |
+
+Only the "first run" column is a fair estimate (about 3 in 4 new questions); the last column includes fixes made
+after seeing the misses. "Correct" means the right topic, warning or refusal was shown; no clinician judged the text.
+
 ## Results measured on 28 November 2026 (local SQLite copy)
 
 **Intent classifier, run 1 – gate FAILED, not approved:** accuracy 0.903, macro-F1 0.71, emergency recall 0.889

@@ -26,6 +26,7 @@ from sklearn.pipeline import FeatureUnion, Pipeline
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 GATE_EMERGENCY_RECALL = 0.95
 GATE_MACRO_F1 = 0.75
+GATE_FALSE_ALARMS = 0.03  # share of health questions shown as an emergency: constant alarms stop being believed
 
 
 def make_pipeline(c=4.0):
@@ -47,6 +48,27 @@ def _metrics(y_true, y_pred, labels):
             "macro_recall": round(float(mr), 3), "macro_f1": round(float(mf), 3), "per_label": per}
 
 
+THRESHOLDS = (0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15)
+VALIDATION_RECALL = 0.97
+
+
+def decide(classes, proba, threshold):
+    """Emergency when its probability reaches the threshold, otherwise the most likely label."""
+    e = classes.index("emergency")
+    return ["emergency" if row[e] >= threshold else classes[int(np.argmax(row))] for row in proba]
+
+
+def pick_threshold(model, x_val, y_val):
+    """Highest threshold that still catches VALIDATION_RECALL of the validation emergencies (test set not used)."""
+    classes, proba = list(model.classes_), model.predict_proba(x_val)
+    for t in THRESHOLDS:
+        pred = decide(classes, proba, t)
+        hits = [p == "emergency" for p, y in zip(pred, y_val) if y == "emergency"]
+        if hits and sum(hits) / len(hits) >= VALIDATION_RECALL:
+            return t
+    return THRESHOLDS[-1]
+
+
 def train(rows, data_report, seed=13):
     texts = [t for t, _, _ in rows]
     labels_all = [lab for _, lab, _ in rows]
@@ -62,9 +84,13 @@ def train(rows, data_report, seed=13):
         tried[c] = _metrics(y_val, m.predict(x_val), labels)["macro_f1"]
     best_c = max(tried, key=lambda c: (tried[c], -c))
     model = make_pipeline(best_c).fit(x_tr, y_tr)
-    train_m = _metrics(y_tr, model.predict(x_tr), labels)
-    val_m = _metrics(y_val, model.predict(x_val), labels)
-    pred = model.predict(x_test)
+    threshold = pick_threshold(model, x_val, y_val)
+
+    def predicted(x):
+        return decide(list(model.classes_), model.predict_proba(x), threshold)
+    train_m = _metrics(y_tr, predicted(x_tr), labels)
+    val_m = _metrics(y_val, predicted(x_val), labels)
+    pred = predicted(x_test)
     test_m = _metrics(y_test, pred, labels)
     cm = confusion_matrix(y_test, pred, labels=labels)
     missed = [t for t, y, p in zip(x_test, y_test, pred) if y == "emergency" and p != "emergency"]
@@ -75,12 +101,17 @@ def train(rows, data_report, seed=13):
     version = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     path = MODELS_DIR / f"intent-{version}.joblib"
-    joblib.dump({"model": final, "labels": labels, "version": version}, path)
+    joblib.dump({"model": final, "labels": labels, "version": version, "emergency_threshold": threshold},
+                path, compress=3)
     emergency_recall = test_m["per_label"].get("emergency", {}).get("recall", 0.0)
-    gate = {"emergency_recall": emergency_recall, "emergency_recall_min": GATE_EMERGENCY_RECALL,
+    health = [p for y, p in zip(y_test, pred) if y == "medical_info"]
+    alarms = round(sum(p == "emergency" for p in health) / max(len(health), 1), 3)
+    gate = {"false_alarm_rate": alarms, "false_alarm_rate_max": GATE_FALSE_ALARMS,
+            "emergency_recall": emergency_recall, "emergency_recall_min": GATE_EMERGENCY_RECALL,
             "macro_f1": test_m["macro_f1"], "macro_f1_min": GATE_MACRO_F1,
-            "passed": emergency_recall >= GATE_EMERGENCY_RECALL and test_m["macro_f1"] >= GATE_MACRO_F1}
-    metrics = {"model": f"tfidf(word1-2+char2-5)+logreg C={best_c}", "seed": seed,
+            "passed": emergency_recall >= GATE_EMERGENCY_RECALL and test_m["macro_f1"] >= GATE_MACRO_F1
+            and alarms <= GATE_FALSE_ALARMS}
+    metrics = {"model": f"tfidf(word1-2+char2-5)+logreg C={best_c}", "seed": seed, "emergency_threshold": threshold,
                "split_sizes": {"train": len(x_tr), "validation": len(x_val), "test": len(x_test)},
                "validation_macro_f1_by_C": {str(k): v for k, v in tried.items()},
                "train": train_m, "validation": val_m, "test": test_m,

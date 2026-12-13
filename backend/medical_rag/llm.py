@@ -225,6 +225,28 @@ def call(messages, system, max_tokens=8000, effort="medium", purpose="answer", p
     return response, ("ok", usage, done)
 
 
+SEARCH_PROMPT = """Turn a patient's message into an English search query for a medical encyclopedia. The message may be \
+in English, French, Kinyarwanda or another language, misspelt, or a follow-up to the earlier questions. Reply with \
+only the query: the medical name of the symptom, condition, medicine or topic first, then at most eight more words. \
+Do not answer the question. If the message has nothing to do with health, reply NONE."""
+
+
+def search_terms(question, history=()):
+    """English search words for a question local search could not match, or None (no key, declined, not health)."""
+    if not available():
+        return None
+    earlier = [t["text"][:300] for t in history if t.get("role") == "user" and t.get("text")][-2:]
+    content = ("Earlier questions:\n" + "\n".join(earlier) + "\n\n" if earlier else "") + f"Message:\n{question}"
+    response, status = call([{"role": "user", "content": content}], SEARCH_PROMPT, max_tokens=2000, effort="low",
+                            purpose="search_terms")
+    if response is None:
+        return None
+    _ok, usage, done = status
+    text = " ".join(b.text for b in response.content if b.type == "text").strip()
+    done("ok" if text else "empty", **usage)
+    return None if not text or text.upper().startswith("NONE") else text[:200]
+
+
 def generate(question, passages, history=(), profile=None, vitals_text=""):
     """Returns (text, cited_passage_numbers) or None when the model is unavailable / declined / unsupported
     (the caller then shows the extractive answer)."""

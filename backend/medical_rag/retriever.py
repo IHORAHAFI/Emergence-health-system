@@ -16,41 +16,24 @@ Pipeline for every question:
 Documents come from KnowledgeDocument / KnowledgeChunk (see ingest.py). If the table is empty it is filled
 automatically from the corpus on first use.
 """
+import hashlib
 import logging
+import os
 import re
+import sys
 import threading
+from pathlib import Path
 
-from . import conversation, llm, recommendations, safety
+from . import conversation, llm, recommendations, safety, wording
+from .wording import lay_expand
 
 log = logging.getLogger(__name__)
 MIN_SCORE = 0.08
 DISCLAIMER = ("This is general health information, not a diagnosis or treatment plan. It does not "
               "replace a doctor or emergency services.")
 
-# Everyday words -> medical terms, so people do not need to know the vocabulary.
-LAY_TERMS = {
-    "high blood pressure": "hypertension", "low blood pressure": "hypotension", "sugar": "diabetes glucose",
-    "sugar disease": "diabetes", "heart attack": "myocardial infarction coronary heart attack",
-    "short of breath": "shortness of breath difficulty breathing", "can't breathe": "difficulty breathing",
-    "belly": "abdominal", "tummy": "abdominal", "stomach ache": "abdominal pain", "runny tummy": "diarrhoea",
-    "diarrhea": "diarrhoea", "throwing up": "vomiting", "puking": "vomiting", "fits": "seizure convulsion", "low blood": "anaemia", "anemia": "anaemia", "pee": "urine urination", "wee": "urine",
-    "yellow eyes": "jaundice", "tired": "fatigue tired", "pulse": "heart rate pulse", "oxygen level": "oxygen saturation SpO2",
-    "spo2": "oxygen saturation", "temp": "temperature", "bp": "blood pressure", "sugar level": "blood glucose",
-    "fever": "fever temperature", "malaria": "malaria plasmodium", "aids": "hiv aids", "tb": "tuberculosis",
-    "flu": "influenza viral infection", "mental": "mental health", "sad": "depression low mood",
-    "worried": "anxiety", "panic": "anxiety panic attack", "pregnant": "pregnancy", "baby": "child infant",
-    "kid": "child", "paracetamol": "pain reliever analgesic medicine", "ibuprofen": "pain reliever anti-inflammatory",
-    "painkiller": "pain reliever analgesic", "pills": "medicine", "tablets": "medicine", "drugs": "medicine",
-    "side effect": "side effects", "jab": "vaccine", "shot": "vaccine injection",
-    "not breathing": "unresponsive not breathing cpr cardiac arrest", "unconscious": "unresponsive unconscious",
-    "collapsed": "unresponsive collapse", "choking": "choking airway",
-    # French
-    "paludisme": "malaria", "fièvre": "fever", "douleur thoracique": "chest pain", "tension": "blood pressure",
-    "diabète": "diabetes", "toux": "cough", "maux de tête": "headache", "diarrhée": "diarrhoea",
-}
-
 _lock = threading.Lock()
-_index = None  # (fingerprint, vectorizers, matrix, chunks)
+_index = None
 
 
 def invalidate():
@@ -80,39 +63,156 @@ def _load_chunks():
     return out
 
 
+class Index:
+    """Three searches combined: topic names (title + every alias), full text, and letter groups of the names."""
+
+    def __init__(self, fp, chunks):
+        import numpy as np
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        self.fp, self.chunks = fp, chunks
+        ids = {}
+        for c in chunks:
+            ids.setdefault(c["id"], len(ids))
+        self.doc_of_chunk = np.array([ids[c["id"]] for c in chunks], dtype=np.int32)
+        names, self.doc_of_name, label = [], [], [""] * len(ids)
+        for c in chunks:
+            d = ids[c["id"]]
+            if label[d]:
+                continue
+            label[d] = f"{c['title']} {c['keywords']}"
+            # built-in and corpus notes list loose search words, MedlinePlus lists real names
+            own = [c["title"]] + [a for a in re.split(r"[,;]", c["keywords"]) if a.strip()]
+            names += own
+            self.doc_of_name += [d] * len(own)
+        self.doc_of_name = np.array(self.doc_of_name, dtype=np.int32)
+        self.local = np.array([0.0] * len(ids))
+        for c in chunks:
+            self.local[ids[c["id"]]] = 0.0 if c["id"].startswith("mplus-") else LOCAL_BONUS
+        self.names = TfidfVectorizer(analyzer=wording.grams, sublinear_tf=True, dtype=np.float32)
+        self.names_m = self.names.fit_transform(names)
+        self.body = TfidfVectorizer(analyzer=wording.tokens, sublinear_tf=True, dtype=np.float32)
+        self.body_m = self.body.fit_transform(f"{c['title']} {c['heading']} {c['keywords']} {c['text']}" for c in chunks)
+        self.chars = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, dtype=np.float32)
+        self.chars_m = self.chars.fit_transform(label)
+        self.idf = {w: float(self.body.idf_[i]) for w, i in self.body.vocabulary_.items()}
+        title_words = {w for n in names for w in re.findall(r"[a-z]+", n.lower())}
+        self.spelling = wording.SpellingFixer(title_words, set(self.idf) | set(self.names.vocabulary_))
+
+    def rank(self, query):
+        """One score per chunk."""
+        import numpy as np
+        n_docs = len(self.local)
+        name = np.zeros(n_docs)
+        np.maximum.at(name, self.doc_of_name, (self.names_m @ self.names.transform([query]).T).toarray()[:, 0])
+        chars = (self.chars_m @ self.chars.transform([query]).T).toarray()[:, 0]
+        body = (self.body_m @ self.body.transform([query]).T).toarray()[:, 0]
+        doc = W_NAME * name + W_CHARS * chars
+        doc = doc + np.where(doc > 0, self.local, 0)
+        return doc[self.doc_of_chunk] + W_BODY * body
+
+    def coverage(self, question, docs):
+        """How much of what was asked is really in the retrieved documents (0..1, rare words count more).
+        An everyday phrase counts as found when its medical term is there ("cant poop" -> constipation)."""
+        found, total = 0.0, 0.0
+        texts = [set(wording.tokens(f"{d['title']} {d['keywords']} {d['heading']} {d['text']}")) for _, d in docs]
+        rare = max(self.idf.values(), default=1.0)
+        groups, rest = wording.phrases(question)
+        if wording.foreign(question):
+            rest = [w for w in rest if w in self.idf]  # untranslated French / Kinyarwanda words prove nothing
+        for words in groups + [{w} for w in rest]:
+            weight = max((self.idf.get(w, rare) for w in words), default=rare) * (2 if len(words) > 1 else 1)
+            total += weight
+            found += weight * any(words & t for t in texts)
+        return found / total if total else 1.0
+
+    def name_score(self, query):
+        """How closely the question matches the NAME of some topic (0..1)."""
+        m = (self.names_m @ self.names.transform([query]).T)
+        return float(m.max()) if m.nnz else 0.0
+
+    def named_in(self, question, docs):
+        """Does the best document's NAME contain a topic word of the question ("my shoulder is sore when ...")?"""
+        groups, rest = wording.phrases(question)
+        words = set(rest).union(*groups)
+        return any(words & set(wording.tokens(f"{d['title']} {d['keywords']}")) for _, d in docs[:1])
+
+    def sections(self, doc_id):
+        return [c for c in self.chunks if c["id"] == doc_id]
+
+
+W_NAME, W_BODY, W_CHARS, LOCAL_BONUS = 1.0, 1.0, 0.3, 0.15
+
+
+def _cache_file():
+    from django.conf import settings
+    return Path(settings.BASE_DIR) / "var" / "assistant_index.joblib"
+
+
+def _signature(fp):
+    """The saved index is used only for exactly these documents and this version of the search code."""
+    code = b"".join((Path(__file__).parent / f).read_bytes() for f in ("retriever.py", "wording.py"))
+    return f"{fp}|{hashlib.sha256(code).hexdigest()}"
+
+
+def _load_saved(fp):
+    """Building takes seconds (much longer on a small server), so the deploy step saves the index for the web process."""
+    try:
+        import joblib
+        sig, index = joblib.load(_cache_file())
+        return index if sig == _signature(fp) else None
+    except Exception:
+        return None  # missing or from another version: build it
+
+
+def save_index():
+    """Called by ingest_medical_docs after the documents are up to date."""
+    import joblib
+    index, path = _index_now(), _cache_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    joblib.dump((_signature(index.fp), index), tmp, compress=3)
+    os.replace(tmp, path)
+
+
+def warm():
+    """Prepare the index in the background when the chat page opens, so the first answer does not wait for it."""
+    if _index is not None or "test" in sys.argv:
+        return
+
+    def run():
+        from django.db import connection
+        try:
+            _index_now()
+        except Exception:
+            log.exception("could not prepare the assistant index")
+        finally:
+            connection.close()
+    threading.Thread(target=run, daemon=True).start()
+
+
 def _build():
     global _index
-    from scipy.sparse import hstack
-    from sklearn.feature_extraction.text import TfidfVectorizer
     with _lock:
         fp = _fingerprint()
-        if _index and _index[0] == fp:
+        if _index and _index.fp == fp:
+            return _index
+        saved = _load_saved(fp)
+        if saved is not None:
+            _index = saved
             return _index
         chunks = _load_chunks()
-        fp = _fingerprint()
-        corpus = [f"{c['title']} {c['title']} {c['heading']} {c['keywords']} {c['text']}" for c in chunks]
-        words = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), sublinear_tf=True)
-        chars = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, min_df=1)
-        matrix = hstack([words.fit_transform(corpus), chars.fit_transform(corpus) * 0.5]).tocsr()
-        _index = (fp, (words, chars), matrix, chunks)
+        _index = Index(_fingerprint(), chunks)
         return _index
 
 
 def _index_now():
     idx = _index
-    if idx is None or idx[0] != _fingerprint():
+    if idx is None or idx.fp != _fingerprint():
         idx = _build()
     return idx
 
 
 _MEANING = re.compile(r"\bwhat does .{1,30}\bmean\b|\b(meaning of|what is the meaning|stand for|abbreviation)\b|(?:^|\s)-\w+|\b\w+-(?:\s|$)", re.I)
-
-
-def lay_expand(question):
-    """Adds the medical terms for everyday words (used for search AND for the coverage check)."""
-    q = question.lower()
-    extra = [v for k, v in LAY_TERMS.items() if re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", q)]
-    return question + (" " + " ".join(extra) if extra else "")
 
 
 def expand(question):
@@ -123,17 +223,14 @@ def expand(question):
         extra.append("anatomy physiology organ function body system what they do")
     if re.search(r"\b(stand for|abbreviation|short for)\b", q):
         extra.append("abbreviation abbreviations")
-    elif _MEANING.search(q):
+    elif _MEANING.search(q) and (re.search(r"(^|\s)-\w|\w-(\s|$)", q) or _index_now().name_score(lay_expand(question)) < 0.6):
         extra.append("medical word meaning terminology prefix suffix")
     return lay_expand(question) + (" " + " ".join(extra) if extra else "")
 
 
 def _rank(question):
-    from scipy.sparse import hstack
-    from sklearn.metrics.pairwise import cosine_similarity
-    _, (words, chars), matrix, chunks = _index_now()
-    qv = hstack([words.transform([question]), chars.transform([question]) * 0.5])
-    return cosine_similarity(qv, matrix)[0], chunks
+    idx = _index_now()
+    return idx.rank(question), idx.chunks
 
 
 def retrieve(question, k=3):
@@ -160,58 +257,144 @@ def passages_for(question, docs, per_doc=4, limit=10):
     return out[:limit]
 
 
-_GENERIC = set("""what which who whom whose why how when where is are was were be been do does did can could should
-would will may might must the a an of for to in on at by with about from and or not no my me i you your his her their
-our we they it this that these those there here have has had having get gets got feel feels feeling treat treated
-treatment treatments cure symptom symptoms sign signs cause causes caused disease diseases condition conditions
-illness problem problems medical medicine health normal mean means meaning type types test tests tested tell explain
-difference between best way much many often long day days week weeks someone person people child children adult
-please help know need want really very good bad thing things que le la les est une des qu'est ce c'est quoi""".split())
+MIN_COVERAGE = 0.5
+NAMED_COVERAGE = 0.25  # the topic itself is named in the question
+STRICT_COVERAGE = 0.75  # for messages that contain no medical word at all
 
 
-def _covers(question, docs):
-    """Is at least one specific word of the question present in the retrieved documents?
+def _covers(question, docs, minimum=MIN_COVERAGE):
+    """Are the specific words of the question present in the retrieved documents?
     Stops the assistant quoting unrelated text for topics it has no document about ("Fabry disease")."""
-    words = [w for w in re.findall(r"[a-zà-ÿ0-9]+", question.lower()) if len(w) > 2 and w not in _GENERIC]
-    if not words:
-        return True
-    text = " ".join(f"{d['title']} {d['keywords']} {d['text']} {d['heading']}" for _, d in docs).lower()
-    vocab = set(re.findall(r"[a-zà-ÿ0-9]+", text))
-    stems = {v[:5] for v in vocab if len(v) >= 5}
-    return any(w in vocab or (len(w) >= 5 and w[:5] in stems) for w in words)
+    return _index_now().coverage(question, docs) >= minimum
 
 
 def red_flags(question):
     return safety.emergency_phrases(question)
 
 
-_INTENTS = [
-    (r"\b(cause|causes|why do|why does|what makes)\b", r"cause"),
-    (r"\b(symptom|symptoms|signs? of)\b", r"symptom|signs"),
+_INTENTS = [  # what the question asks -> headings of the sections that answer it
+    (r"\b(causes?|caused|why|what makes|how (do|does|can) (you|people|someone|i|we|it) (get|catch)|contagious|spread\w*|"
+     r"transmi\w+|catch)\b", r"cause|spread|contagious|transmi|get infected|how do people"),
+    (r"\b(symptoms?|signs?)\b", r"symptom|signs"),
     (r"\b(normal|range|healthy level|typical)\b", r"normal|typical|what .* means"),
-    (r"\b(treat|treatment|cure|manage|what helps)\b", r"treat|first aid|what usually helps"),
-    (r"\b(prevent|prevention|avoid|protect)\b", r"prevent"),
-    (r"\b(test|tested|diagnos|investigat)\w*", r"investigat|test"),
+    (r"\b(treat\w*|cured?|manage|what helps|get rid of|remedy|relie\w+|what (can|should) i do|stop|fix)\b",
+     r"treat|first aid|what usually helps|what to do|manage|cope|help"),
+    (r"\b(prevent\w*|avoid|protect\w*)\b", r"prevent|avoid|protect|lower .* risk"),
+    (r"\b(tests?|tested|diagnos\w*|investigat\w*|check for)\b", r"investigat|test|diagnos|check"),
     (r"\b(difference|differ|vs|versus|compare)\b", r"difference"),
-    (r"\b(when should|seek|go to hospital|get help)\b", r"seek|when to|emergency"),
+    (r"\b(who gets|at risk|risk|likely)\b", r"risk|likely"),
+    (r"\b(dangerous|serious|complications?|die|deadly|kill)\b", r"complication|problems|serious|warning|danger"),
+    (r"\b(eat|food|foods|diet|drink)\b", r"eat|food|diet|drink|nutrition"),
+    (r"\b(when should|seek|go to hospital|get help|see a doctor)\b", r"seek|when to|emergency|when should|see a"),
     (r"\b(low|drop)\b.*\b(oxygen|spo2|saturation)\b", r"low oxygen"),
 ]
+_URGENT = re.compile(r"warning|urgent|emergency|when to|when should|seek", re.I)
+_WHOLE_TOPIC = re.compile(r"\s*(what is|what's|what are|tell me about|explain|define|qu'est-ce que|c'est quoi)\b", re.I)
+MAX_SECTION, MAX_ANSWER = 900, 1900
+
+
+_GET_HELP = re.compile(r"\b912\b|emergency|right away|immediately|get (medical )?help|medical attention", re.I)
+
+
+def _shorten(text, limit=MAX_SECTION):
+    """Whole sentences / list items only, so a sentence is never cut in the middle."""
+    if len(text) <= limit:
+        return text
+    cut = max(text.rfind(". ", 0, limit), text.rfind(".\n", 0, limit), text.rfind("\n- ", 0, limit) - 1)
+    kept = (text[:cut + 1] if cut > 200 else text[:limit].rsplit(" ", 1)[0]).rstrip()
+    urgent = [l for l in re.split(r"\n|(?<=\.) ", text[len(kept):]) if _GET_HELP.search(l)][:2]  # never cut these off
+    return "\n".join([kept] + [u.strip() for u in urgent] + ["(More on the source page.)"])
+
+
+def _wanted_headings(question):
+    return [heads for pattern, heads in _INTENTS if re.search(pattern, question, re.I)]
 
 
 def _extractive(question, docs, passages):
-    """Quote the trusted text itself: top document's relevant sections, labelled by heading."""
+    """Quote the trusted text itself. The sections the question asks for come first (several when it asks several
+    things), then the warning signs; a "what is X" question gets an overview. Returns (text, sections not shown)."""
     top = docs[0][1]
-    parts = [p for p in passages if p["id"] == top["id"]] or [top]
-    # the section the question asks for first (causes, symptoms, ...), then the rest in reading order
-    lead = next((p for pattern, heads in _INTENTS if re.search(pattern, question, re.I)
-                 for p in parts if re.search(heads, p["heading"], re.I)), None)
-    if lead is None and not re.match(r"\s*(what is|what are|tell me about|explain|qu'est-ce que|c'est quoi)\b", question, re.I):
-        lead = top
-    if lead is not None:
-        parts = [lead] + [p for p in parts if p["order"] != lead["order"]]
-    if len(parts) == 1:
-        return parts[0]["text"]
-    return "\n\n".join(f"{p['heading']}: {p['text']}" for p in parts)
+    relevant = [p for p in passages if p["id"] == top["id"]] or [top]
+    every = _index_now().sections(top["id"]) or relevant
+    heads = _wanted_headings(question)
+    chosen = []
+    for h in heads:
+        chosen += [c for c in every if re.search(h, c["heading"], re.I)][:1]
+    note = ""
+    if heads and not chosen and len(every) > 1:
+        note = "My source has no separate section about exactly that, so here is its general information.\n\n"
+    if not chosen and _WHOLE_TOPIC.match(question):
+        chosen = every[:1] + [c for c in every if re.search("symptom|signs", c["heading"], re.I)][:1]
+    if not chosen:
+        chosen = [top]
+    chosen += [p for p in relevant if not re.search("prevent|risk", p["heading"], re.I)][:1]
+    chosen += [c for c in every if _URGENT.search(c["heading"])][:1]
+    if len(every) <= 4:
+        chosen += every
+    out, size, shown = [], 0, set()
+    for c in chosen:
+        if c["order"] in shown:
+            continue
+        text = _shorten(c["text"])
+        if out and size + len(text) > MAX_ANSWER and not _URGENT.search(c["heading"]):
+            continue
+        shown.add(c["order"])
+        size += len(text)
+        out.append(c["text"] and (text if len(every) == 1 else f"{c['heading'].rstrip(':')}{_colon(c['heading'])}\n{text}"))
+    return note + "\n\n".join(out), [c for c in every if c["order"] not in shown]
+
+
+_COMPARE = re.compile(r"\b(difference|differ|different|vs|versus|compare)\b", re.I)
+
+
+def _compared(question):
+    """The two topics of "difference between a cold and flu", when no single document explains the difference."""
+    if not _COMPARE.search(question):
+        return []
+    q = re.sub(r"(?i)\b(what|is|are|the|difference|differences|differ|different|between|compare|how|does|do)\b", " ", question)
+    parts = [p for p in re.split(r"(?i)\b(?:and|from|vs\.?|versus|with|or)\b", q) if wording.phrases(p)[0] or wording.phrases(p)[1]]
+    if len(parts) != 2:
+        return []
+    found = [retrieve(p, 1) for p in parts]
+    if not all(f and _covers(p, f) for p, f in zip(parts, found)) or found[0][0][1]["id"] == found[1][0][1]["id"]:
+        return []
+    return [f[0] for f in found]
+
+
+def _side_by_side(docs):
+    out = []
+    for _, d in docs:
+        every = _index_now().sections(d["id"])
+        picked = every[:1] + [c for c in every[1:] if re.search("symptom|signs", c["heading"], re.I)][:1]
+        out.append(f"{d['title']}:\n" + "\n".join(_shorten(c["text"], 600) for c in picked))
+    return "\n\n".join(out)
+
+
+def _colon(heading):
+    return "" if heading.rstrip().endswith(("?", ":")) else ":"
+
+
+def _ask_next(docs, hidden):
+    """Ready-made questions the knowledge base can answer: other sections of this topic, then close topics."""
+    out = []
+    title = docs[0][1]["title"]
+    name = re.sub(r"\s*\(.*?\)", "", title).split(" - ")[0]
+    for c in hidden[:4]:
+        h = c["heading"].strip()
+        q = h if h.endswith("?") else f"{name}: {h[0].lower()}{h[1:]}" if h else ""
+        if q and len(q) <= 90:
+            out.append(q)
+    out = out[:3]
+    best, seen = docs[0][0], {_plain(title)}
+    for score, d in docs[1:]:
+        if score >= 0.5 * best and _plain(d["title"]) not in seen:
+            seen.add(_plain(d["title"]))
+            out.append("Tell me about " + re.sub(r"\s*\(.*?\)", "", d["title"]).split(" - ")[0])
+    return out[:4]
+
+
+def _plain(title):
+    return " ".join(wording.tokens(re.sub(r"\(.*?\)", "", title).split(" - ")[0]))
 
 
 def _follow_up(profile, question, docs):
@@ -227,12 +410,32 @@ def _follow_up(profile, question, docs):
     return asks[:2]
 
 
+_REFERS_BACK = re.compile(r"^\s*(and|also|what about|how about|et)\b|\b(it|that|this|them|they|these|those|same)\b", re.I)
+
+
+def _topic(text):
+    return wording.phrases(text)[0] or wording.phrases(text)[1]
+
+
 def _with_context(question, history):
-    """Short follow-ups ("what about prevention?") borrow the last user question's topic for retrieval."""
-    if not history or len(question.split()) > 8:
+    """A follow-up ("is it contagious?", "what about prevention?", "and the treatment?") borrows the topic of the last
+    question that had one. A question that names its own topic does not."""
+    if not history or len(question.split()) > 14:
         return question
-    last = next((t["text"] for t in reversed(history) if t.get("role") == "user"), "")
+    if _topic(question) and not _REFERS_BACK.search(question):
+        return question
+    last = next((t["text"] for t in reversed(history) if t.get("role") == "user" and _topic(t.get("text") or "")
+                 and not _REFERS_BACK.search(t["text"])), "")
     return f"{question} {last}" if last else question
+
+
+def _search(query, medical):
+    """(documents, passages) that really cover the question, or ([], [])."""
+    docs = retrieve(query)
+    least = STRICT_COVERAGE if not medical else NAMED_COVERAGE if docs and _index_now().named_in(query, docs) else MIN_COVERAGE
+    if docs and not _covers(query, docs, least):
+        docs = []
+    return docs, passages_for(query, docs) if docs else []
 
 
 def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, role="anonymous",
@@ -243,6 +446,11 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
         return {"ok": False, "error": "Please type a question."}
     profile = safety.assess(question)
     intent = conversation.classify(question, profile)
+    search_q = _with_context(question, history or [])
+    if search_q != question and not profile["emergency"] and not conversation.is_rule(intent):
+        # "is it contagious?" says nothing alone; with the previous question it is a health question
+        profile = {**profile, "medical": True}
+        intent = {**intent, "intent": "medical_info"}
     if intent["intent"] == "emergency" and not profile["emergency"]:
         # the classifier may ADD an emergency (recall first); it can never remove one found by the rules
         profile = {**profile, "emergency": True, "emergency_topic": True}
@@ -258,11 +466,21 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
     base = {"intent": intent, "suggestions": suggestions, "disclaimer": DISCLAIMER, "red_flags": flags, "language": profile["language"],
             "safety": {k: profile[k] for k in ("emergency", "emergency_topic", "medication", "diagnosis_request")}}
     try:
-        search_q = _with_context(question, history or [])
-        docs = retrieve(search_q)
-        if docs and not _covers(lay_expand(search_q), docs):
-            docs = []
-        passages = passages_for(search_q, docs) if docs else []
+        idx = _index_now()
+        search_q = idx.spelling.fix(search_q)
+        named = idx.name_score(lay_expand(search_q)) >= 0.7
+        medical = profile["medical"] or named or bool(wording.phrases(search_q)[0])
+        off_topic = (intent["intent"] == "out_of_scope" and not profile["medical"] and idx.name_score(search_q) < 0.75
+                     and (intent["confidence"] >= 0.75 or not wording.phrases(search_q)[0]))
+        docs, passages = ([], []) if off_topic else _search(search_q, medical)
+        pair = [] if off_topic or any(re.search("difference", c["heading"], re.I) for c in passages) else _compared(search_q)
+        if pair:
+            docs, passages = pair, [c for _, d in pair for c in passages_for(search_q, [(1.0, d)], limit=5)]
+        if use_llm and not off_topic and (not docs or profile["language"] != "en"):
+            terms = llm.search_terms(question, history or [])  # any language -> English search words
+            if terms:
+                better = _search(terms, True)
+                docs, passages = better if better[0] else (docs, passages)
     except Exception:
         log.exception("Retriever unavailable")
         return {**base, "ok": False, "emergency": bool(flags),
@@ -272,6 +490,8 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
     preface = []
     if emergency:
         preface.append(safety.EMERGENCY_TEXT.format(hotline=hotline))
+    elif intent.get("check_urgent"):
+        preface.append(safety.CHECK_URGENT_TEXT.format(hotline=hotline))
     if profile["medication"]:
         preface.append(safety.MEDICATION_TEXT[profile["medication"]])
     if profile["diagnosis_request"]:
@@ -279,16 +499,19 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
 
     if not docs:
         text = (safety.EMERGENCY_REQUEST_TEXT if emergency else
-                safety.NOT_FOUND_TEXT if profile["medical"] else safety.OUT_OF_SCOPE_TEXT)
-        mode, cited = "none", []
+                safety.NOT_FOUND_TEXT if medical else safety.OUT_OF_SCOPE_TEXT)
+        mode, cited, related = "none", [], []
     else:
         generated = llm.generate(question, passages, history or [], profile, vitals_text) if use_llm else None
         if generated:
             text, cited = generated
-            mode = "llm_grounded"
-            preface = [p for p in preface if p.startswith("This may be")] if emergency else []  # model handles the rest
+            mode, related = "llm_grounded", _ask_next(docs, [])
+            preface = [p for p in preface if p.startswith(("This may be", "If this is severe"))]  # model handles the rest
         else:
-            text, mode, cited = _extractive(question, docs, passages), "extractive", []
+            (text, hidden), mode, cited = _extractive(question, docs, passages), "extractive", []
+            if pair and docs == pair:
+                text, hidden = _side_by_side(pair), []
+            related = [] if pair and docs == pair else _ask_next(docs, hidden)
             if profile["language"] in safety.LANGUAGE_NOTE:
                 preface.append(safety.LANGUAGE_NOTE[profile["language"]])
     full = "\n\n".join(preface + [text])
@@ -305,4 +528,5 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
                         "published": p["published"], "version": p["version"], "summary_version": p["summary_version"],
                         "doc_id": p["id"]})
     return {**base, "ok": True, "answer": full, "mode": mode, "emergency": emergency, "sources": sources,
+            "related": [] if emergency else related,
             "follow_up": [] if mode == "llm_grounded" else _follow_up(profile, question, docs)}

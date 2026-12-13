@@ -24,6 +24,11 @@ CONVERSATIONAL = {"greeting", "how_are_you", "thanks", "goodbye", "capabilities"
 MODEL_MIN_CONFIDENCE = 0.55
 MODEL_EMERGENCY_MIN = 0.50  # deliberately lower: a missed emergency is worse than an extra warning
 
+_APP_WORDS = re.compile(r"\b(app|page|screen|button|menu|results?|requests?|tests?|ambulances?|operators?|profile|password|"
+                        r"track\w*|history|map|hospitals?|account|history|readings?|measur\w*|vital signs|vitals|record\w*|"
+                        r"appointment|caregivers?|notifications?|chat|conversations?|voice|rate|see my|check my|find my|"
+                        r"résultats?|demande\w*)\b", re.I)
+
 _W = r"[\s,.!?;:]*"
 RULES = [  # whole message only (short messages), so "hi, my chest hurts" is NOT treated as a greeting
     ("emergency", re.compile(rf"^{_W}(please{_W})?help({_W}me)?({_W}please)?{_W}$|^{_W}(sos|emergency){_W}$|"
@@ -35,12 +40,13 @@ RULES = [  # whole message only (short messages), so "hi, my chest hurts" is NOT
                                rf"how do you do|what's up|comment (ça|ca) va|(ça|ca) va|comment allez[- ]vous|amakuru( yawe)?|"
                                rf"umeze ute){_W}$", re.I)),
     ("thanks", re.compile(rf"^{_W}((ok|okay|great|good|perfect){_W})?(thank you( so much| very much)?|thanks( a lot)?|"
-                          rf"many thanks|cheers|merci( beaucoup)?|murakoze( cyane)?|urakoze)({_W}(for (your|the) help))?{_W}$",
+                          rf"many thanks|cheers|merci( beaucoup)?|murakoze( cyane)?|urakoze)({_W}(for (your|the|all your) (help|answer|advice|support)|a lot|so much|doctor|doc|assistant|my friend|"
+                          rf"that('s| is| was)? (very )?(helpful|useful|clear)))*{_W}$",
                           re.I)),
     ("goodbye", re.compile(rf"^{_W}(bye|goodbye|bye bye|see you( later)?|good night|that's all|au revoir|à bientôt|"
                            rf"bonne nuit|murabeho|mwirirwe|ni aho)({_W}(for now|thanks|thank you))?{_W}$", re.I)),
-    ("capabilities", re.compile(rf"^{_W}(what can you do|who are you|what are you|are you (a )?(robot|bot|doctor|human|"
-                                rf"real person)|how can you help( me)?|what can (i|you) ask|qui êtes[- ]vous|"
+    ("capabilities", re.compile(rf"^{_W}((hello|hi|hey){_W})?(what can you do|who are you|what are you|are you (an? )?(ai|nurse|robot|bot|doctor|human|"
+                                rf"real person)|who (made|created|built|developed) you|what('s| is) your name|how can you help( me)?|what can (i|you) ask|qui êtes[- ]vous|"
                                 rf"que pouvez[- ]vous faire|wowe uri nde){_W}$", re.I)),
 ]
 
@@ -150,16 +156,28 @@ def classify(text, profile=None):
     if bundle is None:
         return {"intent": "medical_info", "confidence": 0.0, "source": "fallback", "model_version": None}
     from ai_training.intent import predict
-    from .safety import _INFO_ONLY
+    from .safety import _CAN_CAUSE, _INFO_ONLY
     label, p, probs = predict(bundle, t.lower())
-    if probs.get("emergency", 0) >= MODEL_EMERGENCY_MIN and not _INFO_ONLY.search(t):
-        return {"intent": "emergency", "confidence": round(probs["emergency"], 3), "source": "model",
-                "model_version": mv.version}
+    p_emergency = probs.get("emergency", 0)
+    if p_emergency >= bundle.get("emergency_threshold", MODEL_EMERGENCY_MIN) and not (
+            _INFO_ONLY.search(t) or _CAN_CAUSE.search(t)):
+        if p_emergency >= MODEL_EMERGENCY_MIN:
+            return {"intent": "emergency", "confidence": round(p_emergency, 3), "source": "model",
+                    "model_version": mv.version}
+        # unsure: answer the question, but say how to get help (a red alarm on every ache stops being believed)
+        return {"intent": "medical_info", "confidence": round(1 - p_emergency, 3), "source": "model",
+                "model_version": mv.version, "check_urgent": True}
     if p < MODEL_MIN_CONFIDENCE:
         label = "medical_info" if profile["medical"] else "out_of_scope"
-    if label == "out_of_scope" and profile["medical"]:
-        label = "medical_info"  # never refuse a question that contains medical words
+    if label == "app_help" and profile["medical"] and not _APP_WORDS.search(t):
+        label = "medical_info"  # "how do i do cpr"
+    if profile["medical"] and label in ("out_of_scope", "greeting", "thanks", "goodbye", "how_are_you", "capabilities"):
+        label = "medical_info"  # "hello, i have a fever" is a question, not a greeting; never refuse a question that contains medical words
     return {"intent": label, "confidence": round(p, 3), "source": "model", "model_version": mv.version}
+
+
+def is_rule(intent):
+    return intent["source"] in ("rules", "safety_rules")
 
 
 def reply(intent, language, text):

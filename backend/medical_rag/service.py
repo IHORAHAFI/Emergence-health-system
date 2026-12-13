@@ -98,7 +98,7 @@ def ask(user, question, conversation_id=None, save_history=True, include_vitals=
             conv = Conversation.objects.create(user=user, title=question[:120])
         ChatMessage.objects.create(conversation=conv, role="user", text=question[:2000])
         msg = ChatMessage.objects.create(conversation=conv, role="assistant", text=result["answer"], meta={
-            k: result.get(k) for k in ("mode", "emergency", "sources", "follow_up", "safety", "red_flags", "used_vitals",
+            k: result.get(k) for k in ("mode", "emergency", "sources", "follow_up", "safety", "red_flags", "used_vitals", "related",
                                        "intent", "suggestions", "response_id")})
         result["message_id"] = msg.pk
         conv.save(update_fields=["updated_at"])

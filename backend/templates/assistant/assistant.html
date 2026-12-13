@@ -24,11 +24,11 @@
       </div>
       <div class="card-body">
         <div class="chat-box mb-3" id="chat" aria-live="polite">
-          <div class="msg bot">Hello. Ask a health question in your own words - about a symptom, a disease, a medical word, a test, a medicine or first aid. I answer from trusted sources (WHO, RBC, NIH/MedlinePlus, CDC, NHS) and show them. <b>I cannot diagnose you, prescribe, or give a personal dose.</b></div>
+          <div class="msg bot">Hello. Ask a health question in your own words, short or long - a symptom, a disease, pregnancy, children, food, sleep, worries, a test, a medicine or first aid. You can ask follow-up questions like "is it dangerous?" or "how is it treated?". I answer from trusted sources (WHO, RBC, NIH/MedlinePlus, CDC, NHS) and show them. <b>I cannot diagnose you, prescribe, or give a personal dose.</b></div>
         </div>
         <form id="ask" class="d-flex gap-2">{% csrf_token %}
           <label for="q" class="visually-hidden">Your question</label>
-          <input id="q" class="form-control form-control-lg" maxlength="500" placeholder="e.g. What is malaria?" required autocomplete="off">
+          <input id="q" class="form-control form-control-lg" maxlength="500" placeholder="e.g. I have had a headache for two days" required autocomplete="off">
           <button class="btn btn-primary px-3" id="send"><i class="bi bi-send"></i><span class="d-none d-sm-inline"> Send</span></button>
         </form>
         <div class="d-flex flex-wrap gap-2 mt-2" id="suggestions">
@@ -90,6 +90,7 @@ function fmt(text) {
     if (/^\s*[-•*] /.test(l)) { if (!inList) { html += '<ul>'; inList = true; } html += '<li>' + l.replace(/^\s*[-•*] /, '') + '</li>'; continue; }
     if (inList) { html += '</ul>'; inList = false; }
     if (/^#{1,4} /.test(l)) l = '<b>' + l.replace(/^#{1,4} /, '') + '</b>';
+    if (/^[A-Z][^.]{2,90}[:?]$/.test(l.trim())) l = '<b>' + l + '</b>';  // section headings of quoted answers
     html += l.trim() ? '<div>' + l + '</div>' : '<div class="mb-1"></div>';
   }
   return html + (inList ? '</ul>' : '');
@@ -108,6 +109,8 @@ function render(d) {
       + (s.reviewed ? ' <span class="badge bg-success-subtle text-success border">clinically reviewed</span>' : ' <span class="badge bg-warning-subtle text-dark border">pending review</span>') + '</li>').join('') + '</ol></div>';
   if (d.library && d.library.length) html += '<div class="src"><b>Read more:</b> ' + d.library.map(l => `<a href="${E(l.url)}">${E(l.name)}</a>`).join(' · ') + '</div>';
   if (d.follow_up && d.follow_up.length) html += '<div class="d-flex flex-wrap gap-1 mt-2">' + d.follow_up.map(f => `<span class="badge rounded-pill text-bg-light border">${E(f)}</span>`).join('') + '</div>';
+  if (d.related && d.related.length) html += '<div class="mt-2"><div class="small text-muted mb-1">You can also ask</div><div class="d-flex flex-wrap gap-1">' + d.related.map(r =>
+      `<button type="button" class="btn btn-sm btn-light border text-start" data-ask="${E(r)}">${E(r)}</button>`).join('') + '</div></div>';
   if (d.suggestions && d.suggestions.length) html += '<div class="d-flex flex-wrap gap-1 mt-2" aria-label="Suggested next steps">' + d.suggestions.map(s =>
       `<a class="btn btn-sm ${s.pinned ? 'btn-danger' : 'btn-outline-primary'}" href="${E(ACTIONS[s.action] || '#')}" title="${E(s.reason)}" data-sugg="${E(s.id)}">${E(s.label)}</a>`).join('') + '</div>';
   if (d.mode !== 'conversation') html += `<div class="small text-muted mt-1">${E(d.disclaimer || '')}${d.mode === 'llm_grounded' ? ' · AI-written from the sources above' : d.mode === 'extractive' ? ' · quoted from the sources above' : ''}</div>`;
@@ -137,6 +140,8 @@ async function sendFeedback(box, rating, suggestion) {
   } catch (e) { /* feedback is optional */ }
 }
 document.addEventListener('click', e => {
+  const next = e.target.closest('[data-ask]');
+  if (next) { ask(next.dataset.ask); return; }
   const b = e.target.closest('[data-rate]');
   if (b) sendFeedback(b.closest('[data-fb]'), b.dataset.rate);
   const s = e.target.closest('[data-sugg]');

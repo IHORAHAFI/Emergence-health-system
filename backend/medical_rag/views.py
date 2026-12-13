@@ -5,20 +5,23 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import service
+from . import retriever, service
 from .retriever import DISCLAIMER
 
 SUGGESTIONS = [
+    "I have a headache and fever",
     "What is malaria?",
-    "What causes high blood pressure?",
-    "What is a normal heart rate?",
-    "What does low oxygen saturation mean?",
-    "What are the symptoms of diabetes?",
-    "When should I seek emergency medical assistance?",
+    "My stomach hurts after eating",
+    "How can I lower my blood pressure?",
+    "What should a pregnant woman eat?",
+    "How do I stop a nosebleed?",
+    "I can't sleep at night",
+    "How do I request an ambulance?",
 ]
 
 
 def assistant_page(request):
+    retriever.warm()
     return render(request, "assistant/assistant.html", {
         "disclaimer": DISCLAIMER, "suggestions": SUGGESTIONS, "history_days": service.history_days(),
         "is_staff_user": request.user.is_authenticated and (request.user.is_superuser or

@@ -1,0 +1,471 @@
+{
+  "version": "20261213-134608",
+  "metrics": {
+    "model": "tfidf(word1-2+char2-5)+logreg C=16.0",
+    "seed": 13,
+    "emergency_threshold": 0.15,
+    "split_sizes": {
+      "train": 2719,
+      "validation": 583,
+      "test": 583
+    },
+    "validation_macro_f1_by_C": {
+      "1.0": 0.807,
+      "4.0": 0.815,
+      "16.0": 0.818
+    },
+    "train": {
+      "accuracy": 0.997,
+      "macro_precision": 0.997,
+      "macro_recall": 0.999,
+      "macro_f1": 0.998,
+      "per_label": {
+        "app_help": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 54
+        },
+        "capabilities": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 104
+        },
+        "emergency": {
+          "precision": 0.967,
+          "recall": 1.0,
+          "f1": 0.983,
+          "support": 203
+        },
+        "goodbye": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 51
+        },
+        "greeting": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 58
+        },
+        "how_are_you": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 26
+        },
+        "medical_info": {
+          "precision": 1.0,
+          "recall": 0.994,
+          "f1": 0.997,
+          "support": 1249
+        },
+        "operator_support": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 30
+        },
+        "out_of_scope": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 847
+        },
+        "tech_support": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 41
+        },
+        "thanks": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 56
+        }
+      }
+    },
+    "validation": {
+      "accuracy": 0.906,
+      "macro_precision": 0.856,
+      "macro_recall": 0.791,
+      "macro_f1": 0.811,
+      "per_label": {
+        "app_help": {
+          "precision": 0.6,
+          "recall": 0.75,
+          "f1": 0.667,
+          "support": 12
+        },
+        "capabilities": {
+          "precision": 0.815,
+          "recall": 1.0,
+          "f1": 0.898,
+          "support": 22
+        },
+        "emergency": {
+          "precision": 0.778,
+          "recall": 0.955,
+          "f1": 0.857,
+          "support": 44
+        },
+        "goodbye": {
+          "precision": 0.875,
+          "recall": 0.636,
+          "f1": 0.737,
+          "support": 11
+        },
+        "greeting": {
+          "precision": 0.818,
+          "recall": 0.692,
+          "f1": 0.75,
+          "support": 13
+        },
+        "how_are_you": {
+          "precision": 0.75,
+          "recall": 0.6,
+          "f1": 0.667,
+          "support": 5
+        },
+        "medical_info": {
+          "precision": 0.948,
+          "recall": 0.948,
+          "f1": 0.948,
+          "support": 268
+        },
+        "operator_support": {
+          "precision": 1.0,
+          "recall": 0.833,
+          "f1": 0.909,
+          "support": 6
+        },
+        "out_of_scope": {
+          "precision": 0.926,
+          "recall": 0.895,
+          "f1": 0.91,
+          "support": 181
+        },
+        "tech_support": {
+          "precision": 1.0,
+          "recall": 0.556,
+          "f1": 0.714,
+          "support": 9
+        },
+        "thanks": {
+          "precision": 0.909,
+          "recall": 0.833,
+          "f1": 0.87,
+          "support": 12
+        }
+      }
+    },
+    "test": {
+      "accuracy": 0.894,
+      "macro_precision": 0.865,
+      "macro_recall": 0.82,
+      "macro_f1": 0.829,
+      "per_label": {
+        "app_help": {
+          "precision": 0.769,
+          "recall": 0.833,
+          "f1": 0.8,
+          "support": 12
+        },
+        "capabilities": {
+          "precision": 0.87,
+          "recall": 0.909,
+          "f1": 0.889,
+          "support": 22
+        },
+        "emergency": {
+          "precision": 0.712,
+          "recall": 0.977,
+          "f1": 0.824,
+          "support": 43
+        },
+        "goodbye": {
+          "precision": 0.778,
+          "recall": 0.636,
+          "f1": 0.7,
+          "support": 11
+        },
+        "greeting": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.667,
+          "support": 12
+        },
+        "how_are_you": {
+          "precision": 0.625,
+          "recall": 0.833,
+          "f1": 0.714,
+          "support": 6
+        },
+        "medical_info": {
+          "precision": 0.933,
+          "recall": 0.933,
+          "f1": 0.933,
+          "support": 268
+        },
+        "operator_support": {
+          "precision": 1.0,
+          "recall": 0.833,
+          "f1": 0.909,
+          "support": 6
+        },
+        "out_of_scope": {
+          "precision": 0.913,
+          "recall": 0.868,
+          "f1": 0.89,
+          "support": 182
+        },
+        "tech_support": {
+          "precision": 1.0,
+          "recall": 0.778,
+          "f1": 0.875,
+          "support": 9
+        },
+        "thanks": {
+          "precision": 0.917,
+          "recall": 0.917,
+          "f1": 0.917,
+          "support": 12
+        }
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "app_help",
+        "capabilities",
+        "emergency",
+        "goodbye",
+        "greeting",
+        "how_are_you",
+        "medical_info",
+        "operator_support",
+        "out_of_scope",
+        "tech_support",
+        "thanks"
+      ],
+      "matrix": [
+        [
+          10,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          20,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          42,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          7,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          6,
+          3,
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          5,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          8,
+          0,
+          0,
+          0,
+          250,
+          0,
+          9,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          5,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          5,
+          1,
+          0,
+          0,
+          12,
+          0,
+          158,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          7,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          11
+        ]
+      ]
+    },
+    "test_emergency_missed": [
+      "il saigne beaucoup"
+    ],
+    "test_false_emergency": [
+      "my baby is coughing",
+      "see if there are any employment agencies hiring managers right now",
+      "corns and calluses",
+      "my baby is not crawling yet",
+      "how is chest pain treated",
+      "was the god osiris a titan or an old god",
+      "la caméra ne marche pas",
+      "my father had a heart attack in 2019",
+      "wowe uri nde",
+      "i have a super runny nose and want to find a doctor",
+      "i've got to run now",
+      "where's my buddy steve right this second",
+      "donne moi une recette de gâteau",
+      "that's all i need, i'm going now",
+      "mon enfant a de la fièvre",
+      "my brother talks to himself",
+      "my father forgets things"
+    ],
+    "report_text": "                  precision    recall  f1-score   support\n\n        app_help       0.77      0.83      0.80        12\n    capabilities       0.87      0.91      0.89        22\n       emergency       0.71      0.98      0.82        43\n         goodbye       0.78      0.64      0.70        11\n        greeting       1.00      0.50      0.67        12\n     how_are_you       0.62      0.83      0.71         6\n    medical_info       0.93      0.93      0.93       268\noperator_support       1.00      0.83      0.91         6\n    out_of_scope       0.91      0.87      0.89       182\n    tech_support       1.00      0.78      0.88         9\n          thanks       0.92      0.92      0.92        12\n\n        accuracy                           0.89       583\n       macro avg       0.87      0.82      0.83       583\n    weighted avg       0.90      0.89      0.89       583\n"
+  },
+  "gate": {
+    "false_alarm_rate": 0.03,
+    "false_alarm_rate_max": 0.03,
+    "emergency_recall": 0.977,
+    "emergency_recall_min": 0.95,
+    "macro_f1": 0.829,
+    "macro_f1_min": 0.75,
+    "passed": true
+  },
+  "data": {
+    "rows": 3885,
+    "rows_by_origin": {
+      "project": 229,
+      "project-eval": 31,
+      "project-redflags": 19,
+      "synthetic": 754,
+      "patient-wording": 351,
+      "medlineplus": 1048,
+      "clinc": 1453
+    },
+    "dropped_empty": 0,
+    "dropped_duplicates": 26,
+    "label_conflicts": 6,
+    "label_counts": {
+      "app_help": 78,
+      "capabilities": 148,
+      "emergency": 290,
+      "goodbye": 73,
+      "greeting": 83,
+      "how_are_you": 37,
+      "medical_info": 1785,
+      "operator_support": 42,
+      "out_of_scope": 1210,
+      "tech_support": 59,
+      "thanks": 80
+    },
+    "sources": [
+      "project-authored examples (see ai_training/project_intents.py, patient_wording.py)",
+      "MedlinePlus section questions and titles (public domain)",
+      {
+        "name": "CLINC150 (oos-eval data_full)",
+        "url": "https://github.com/clinc/oos-eval",
+        "licence": "CC BY 3.0",
+        "citation": "Larson et al., EMNLP 2019",
+        "sha256": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0"
+      }
+    ]
+  }
+}

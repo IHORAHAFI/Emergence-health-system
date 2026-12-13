@@ -52,18 +52,26 @@ def load_corpus(directory=CORPUS_DIR):
     return docs
 
 
-def chunk(content):
+def _join(lines, keep_lines=False):
+    """One paragraph per section; '- ' list items keep their own line."""
+    lines = [l.strip() for l in lines if l.strip()]
+    if keep_lines:
+        return "\n".join(lines)
+    return re.sub(r" \n", "\n", " ".join(("\n" + l) if l.startswith("- ") else l for l in lines)).strip()
+
+
+def chunk(content, keep_lines=False):
     """[(heading, text)] - one chunk per '## ' section (text before the first heading becomes 'Overview')."""
     out, heading, buf = [], "Overview", []
     for line in content.splitlines():
         if line.startswith("## "):
             if "".join(buf).strip():
-                out.append((heading, " ".join(l.strip() for l in buf if l.strip())))
+                out.append((heading, _join(buf, keep_lines)))
             heading, buf = line[3:].strip(), []
         else:
             buf.append(line)
     if "".join(buf).strip():
-        out.append((heading, " ".join(l.strip() for l in buf if l.strip())))
+        out.append((heading, _join(buf, keep_lines)))
     return out
 
 
@@ -97,17 +105,29 @@ def _library_docs():
 
 
 # ------------------------------------------------------------------ storing
-def _store(doc, origin):
-    content = doc["content"].strip()
-    h = hashlib.sha256(f"{doc['title']}\n{doc.get('keywords', '')}\n{content}".encode()).hexdigest()
-    fields = dict(
+def _hash(doc):
+    return hashlib.sha256(
+        f"{doc['title']}\n{doc.get('keywords', '')}\n{doc['content'].strip()}".encode()).hexdigest()
+
+
+def _fields(doc, origin):
+    return dict(
         title=doc["title"][:200], category=doc.get("category", "")[:40], kind=doc.get("kind", "")[:20],
-        keywords=doc.get("keywords", ""), content=content,
+        keywords=doc.get("keywords", ""), content=doc["content"].strip(),
         emergency=str(doc.get("emergency", "false")).lower() in ("true", "1", "yes"),
         source_name=doc["source_name"][:200], source_url=doc["source_url"],
         source_published=_date(doc.get("source_published")) if isinstance(doc.get("source_published"), str)
         else doc.get("source_published"),
         source_version=(doc.get("source_version") or "")[:60], origin=origin)
+
+
+def _chunks(obj):
+    return [KnowledgeChunk(document=obj, order=i, heading=hd[:200], text=t)
+            for i, (hd, t) in enumerate(chunk(obj.content, obj.origin == "medline"))]
+
+
+def _store(doc, origin):
+    h, fields = _hash(doc), _fields(doc, origin)
     obj = KnowledgeDocument.objects.filter(slug=doc["id"]).first()
     if obj and obj.content_hash == h:
         return "unchanged"
@@ -129,12 +149,29 @@ def _store(doc, origin):
             obj.reviewed_at = obj.reviewed_at or timezone.now()
         obj.save()
         obj.chunks.all().delete()
-        KnowledgeChunk.objects.bulk_create(
-            [KnowledgeChunk(document=obj, order=i, heading=hd[:200], text=t) for i, (hd, t) in enumerate(chunk(content))])
+        KnowledgeChunk.objects.bulk_create(_chunks(obj))
     return status
 
 
-def ingest(sources=("corpus", "builtin", "library"), directory=CORPUS_DIR):
+def _store_many(docs, origin, counts):
+    """Same rules as _store, few queries: about 1,000 topics over a remote database must not take 4,000 round trips."""
+    known = dict(KnowledgeDocument.objects.filter(origin=origin).values_list("slug", "content_hash"))
+    new = [d for d in docs if d["id"] not in known]
+    for d in docs:
+        if d["id"] in known:
+            counts["unchanged" if known[d["id"]] == _hash(d) else _store(d, origin)] += 1
+    with transaction.atomic():
+        KnowledgeDocument.objects.bulk_create(
+            [KnowledgeDocument(slug=d["id"], content_hash=_hash(d), **_fields(d, origin)) for d in new], batch_size=200)
+        objs = KnowledgeDocument.objects.in_bulk([d["id"] for d in new], field_name="slug")
+        KnowledgeChunk.objects.bulk_create([c for o in objs.values() for c in _chunks(o)], batch_size=500)
+    counts["created"] += len(new)
+
+
+SOURCES = ("corpus", "builtin", "library", "medline")
+
+
+def ingest(sources=SOURCES, directory=CORPUS_DIR):
     """Returns {'created': n, 'updated': n, 'unchanged': n}."""
     counts = {"created": 0, "updated": 0, "unchanged": 0}
     batches = []
@@ -147,6 +184,9 @@ def ingest(sources=("corpus", "builtin", "library"), directory=CORPUS_DIR):
     for origin, docs in batches:
         for d in docs:
             counts[_store(d, d.get("_origin", origin))] += 1
+    if "medline" in sources:
+        from . import medlineplus
+        _store_many(medlineplus.load(), "medline", counts)
     from . import retriever
     retriever.invalidate()
     return counts

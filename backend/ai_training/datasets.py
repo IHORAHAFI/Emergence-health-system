@@ -29,8 +29,8 @@ CLINC_MAP = {
     "what_can_i_ask_you": "capabilities", "are_you_a_bot": "capabilities", "what_is_your_name": "capabilities",
     "who_made_you": "capabilities", "meaning_of_life": "out_of_scope",
 }
-OTHER_PER_INTENT = 3     # keep the 140+ unrelated CLINC intents from drowning our 11 labels
-OOS_SAMPLE = 150
+OTHER_PER_INTENT = 5     # keep the 140+ unrelated CLINC intents from drowning our 11 labels
+OOS_SAMPLE = 400
 MAPPED_PER_INTENT = 60   # cap each mapped CLINC intent (4 map to "capabilities" -> it was 613 rows, 30x the others)
 
 
@@ -77,11 +77,16 @@ def clinc_rows(seed=13):
 
 def build(use_clinc=True, seed=13):
     """Returns (rows, report). rows = [(text, label, origin)] cleaned and de-duplicated."""
-    from . import project_intents
-    raw = project_intents.examples() + (clinc_rows(seed) if use_clinc else [])
+    from medical_rag import patient_questions
+
+    from . import patient_wording, project_intents
+    held_back = {clean(q) for _, q, _ in patient_questions.ALL}
+    raw = project_intents.examples() + patient_wording.examples() + (clinc_rows(seed) if use_clinc else [])
     seen, rows, dropped_empty, dropped_dup, conflicts = {}, [], 0, 0, 0
     for text, label, origin in raw:
         t = clean(text)
+        if t in held_back:  # questions used to measure the assistant are never learnt
+            continue
         if not t:
             dropped_empty += 1
             continue
@@ -102,7 +107,8 @@ def build(use_clinc=True, seed=13):
     report = {"rows": len(rows), "rows_by_origin": origins, "dropped_empty": dropped_empty,
               "dropped_duplicates": dropped_dup,
               "label_conflicts": conflicts, "label_counts": dict(sorted(counts.items())),
-              "sources": ["project-authored examples (see ai_training/project_intents.py)"]}
+              "sources": ["project-authored examples (see ai_training/project_intents.py, patient_wording.py)",
+                          "MedlinePlus section questions and titles (public domain)"]}
     if use_clinc:
         report["sources"].append({**CLINC_INFO, "sha256": sha256(CLINC_FILE)})
     return rows, report
