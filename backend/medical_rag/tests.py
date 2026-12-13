@@ -38,7 +38,7 @@ class RetrieverTests(TestCase):
         self.assertFalse(retriever.answer("  ")["ok"])
 
     def test_retriever_failure_is_handled(self):
-        with mock.patch.object(retriever, "retrieve", side_effect=RuntimeError("index broken")):
+        with mock.patch.object(retriever, "_index_now", side_effect=RuntimeError("index broken")):
             a = retriever.answer("chest pain")
         self.assertFalse(a["ok"])
         self.assertTrue(a["emergency"])

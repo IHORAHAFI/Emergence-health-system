@@ -33,7 +33,7 @@ DEV = [
     ("women", "which family planning methods exist", "re:birth control|contracept"),
     ("child", "my baby has diarrhea", "re:diarrh|child"),
     ("child", "which vaccines does my child need", "re:vaccin|immuniz"),
-    ("first_aid", "a snake bit my leg", "re:snake|bite|emergency"),
+    ("emergency", "a snake bit my leg", "emergency"),
     ("first_aid", "how to stop a nose bleed", "re:nose"),
     ("first_aid", "i twisted my ankle", "re:ankle|sprain"),
     ("lifestyle", "how can i lose weight safely", "re:weight|obes|diet"),

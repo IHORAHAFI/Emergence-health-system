@@ -438,6 +438,33 @@ def _search(query, medical):
     return docs, passages_for(query, docs) if docs else []
 
 
+# In an emergency the help text is chosen by what was reported, never by word similarity: "my uncle is lying down and
+# does not answer" must not open the page about Down syndrome. First match wins; no match -> the warning alone.
+_EMERGENCY_GUIDES = [
+    (safety.SELF_HARM.pattern, ""),  # answered with safety.SELF_HARM_TEXT
+    (r"\bpregnan|labou?r\b|giving birth|water(s)? (just )?broke|baby is coming|enceinte", "pregnancy-danger-signs"),
+    (r"\bheat ?stroke", "mplus-heatillness"),
+    (r"chok|étouffe|stuck in (my|his|her|the) throat|swallowed a (coin|toy|bead|stone)", "choking"),
+    (r"swallowed poison|poison|overdose|empoisonnement|many (tablets|pills)", "poisoning"),
+    (r"droop|slurr|\bstroke\b|\bavc\b|paraly|one side|sudden weakness|sudden trouble speaking|arm weakness", "stroke"),
+    (r"not breathing|stopped breathing|ne respire (pas|plus)|unresponsive|unconscious|not moving|collapsed|inconscient|"
+     r"passed out|faint|evanoui|évanoui|(not|won't|will not|doesn't|does not|can't) (wak\w*|respond|answer|move)|réveille pas|"
+     r"electric shock or drowning", "cpr"),
+    (r"heart attack|chest (pain|pressure)|crushing chest|douleur thoracique|poitrine|chest.{0,20}(pain|hurt|tight)|"
+     r"(pain|tight)\w*.{0,20}chest|crise cardiaque", "heart-attack"),
+    (r"breath|blue lips|lips are blue|turning blue|gasping|suffocat|respirer|asthma", "breathing"),
+    (r"bleed|blood|saigne|hémorragie|stabbed|gunshot|been shot", "bleeding"),
+    (r"\bburn(s|ed|t|ing)?\b.{0,30}(face|body|skin|water|oil|fire|hand|arm|leg|child|baby)|severe burn", "burns"),
+    (r"seizure|convuls|fitting|épilepsie", "mplus-seizures"),
+]
+
+
+def _emergency_documents(question, flags):
+    text = question.lower() + " | " + " | ".join(flags)
+    guide = next((doc_id for rx, doc_id in _EMERGENCY_GUIDES if re.search(rx, text)), "")
+    return [(1.0, c) for c in _index_now().sections(guide)[:1]]
+
+
 def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, role="anonymous",
            recently_suggested=()):
     """Returns a dict: ok, answer, mode, emergency, red_flags, disclaimer, sources, follow_up, safety, language."""
@@ -472,7 +499,11 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
         medical = profile["medical"] or named or bool(wording.phrases(search_q)[0])
         off_topic = (intent["intent"] == "out_of_scope" and not profile["medical"] and idx.name_score(search_q) < 0.75
                      and (intent["confidence"] >= 0.75 or not wording.phrases(search_q)[0]))
-        docs, passages = ([], []) if off_topic else _search(search_q, medical)
+        if profile["emergency"]:
+            docs = _emergency_documents(question, flags)
+            passages, off_topic = [c for _, d in docs for c in idx.sections(d["id"])], True  # no other search
+        else:
+            docs, passages = ([], []) if off_topic else _search(search_q, medical)
         pair = [] if off_topic or any(re.search("difference", c["heading"], re.I) for c in passages) else _compared(search_q)
         if pair:
             docs, passages = pair, [c for _, d in pair for c in passages_for(search_q, [(1.0, d)], limit=5)]
@@ -498,7 +529,8 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
         preface.append(safety.DIAGNOSIS_TEXT)
 
     if not docs:
-        text = (safety.EMERGENCY_REQUEST_TEXT if emergency else
+        text = (safety.SELF_HARM_TEXT.format(hotline=hotline) if emergency and safety.SELF_HARM.search(question) else
+                safety.EMERGENCY_REQUEST_TEXT if emergency else
                 safety.NOT_FOUND_TEXT if medical else safety.OUT_OF_SCOPE_TEXT)
         mode, cited, related = "none", [], []
     else:

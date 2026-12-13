@@ -42,6 +42,23 @@ class PatientQuestionTests(TestCase):
         for q in related:
             self.assertEqual(self.ask(q)["mode"], "extractive", q)
 
+    def test_emergency_shows_only_matching_first_aid(self):
+        for q, want in (("my uncle is lying down and does not answer me", "cpr"), ("my son drank bleach", "poisoning"),
+                        ("i have crushing chest pain right now", "heart-attack"), ("he is bleeding a lot", "bleeding"),
+                        ("grandpa suddenly cannot move his left arm", "stroke"), ("my wife is pregnant and bleeding a lot", "pregnancy-danger-signs"), ("he is choking", "choking")):
+            a = self.ask(q)
+            self.assertTrue(a["emergency"], q)
+            self.assertTrue(a["answer"].startswith("This may be a medical emergency"), q)
+            self.assertEqual(a["sources"][0]["doc_id"], want, q)
+        a = self.ask("he was hit by a car")  # no matching guide: the warning alone, never an unrelated page
+        self.assertEqual((a["emergency"], a["sources"]), (True, []))
+
+    def test_thoughts_of_suicide_get_support_not_a_clinical_list(self):
+        for q in ("i want to kill myself", "i dont want to live anymore"):
+            a = self.ask(q)
+            self.assertEqual((a["emergency"], a["sources"]), (True, []), q)
+            self.assertIn("do not have to face it alone", a["answer"])
+
     def test_small_cut_does_not_open_self_harm(self):
         self.assertNotIn("Self-Harm", [s["title"] for s in self.ask("i have a small cut on my finger")["sources"]])
 

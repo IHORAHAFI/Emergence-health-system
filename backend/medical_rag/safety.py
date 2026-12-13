@@ -187,6 +187,13 @@ MEDICATION_TEXT = {
 }
 DIAGNOSIS_TEXT = ("I can't diagnose you or confirm whether you are healthy. Below is general information; a health "
                   "worker can examine you and arrange tests.")
+# Supportive words, no clinical list: that list names methods and is written for relatives, not for the person.
+# To be reviewed by a mental-health professional.
+SELF_HARM = re.compile(r"suicid|kill(ing)? (myself|himself|herself)|end my life|want to die|want to (live|be alive)|self.?harm|"
+                       r"(harm|hurt)(ing)? myself|better off dead", re.I)
+SELF_HARM_TEXT = ("I am sorry this is happening. You do not have to face it alone, and help is available. Please call {hotline} "
+                  "or use the Emergency button now. Until help comes, stay with someone you trust, or ask them to stay "
+                  "with you. If this is about another person, stay with them and do not leave them alone.")
 EMERGENCY_REQUEST_TEXT = ("I can help you submit an emergency request: press the Emergency button - it sends your "
                           "location to an operator. If someone is in immediate danger, also call local emergency "
                           "services now. Stay with the person if it is safe.")
