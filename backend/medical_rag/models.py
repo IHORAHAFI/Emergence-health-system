@@ -82,6 +82,7 @@ class KnowledgeDocument(models.Model):
         BUILTIN = "builtin", "Built-in first-aid notes"
         LIBRARY = "library", "Disease library entry"
         MEDLINE = "medline", "MedlinePlus health topic"
+        BOOK = "book", "Section of a medical book"
         ADMIN = "admin", "Added in admin"
 
     class Review(models.TextChoices):

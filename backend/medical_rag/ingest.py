@@ -123,7 +123,7 @@ def _fields(doc, origin):
 
 def _chunks(obj):
     return [KnowledgeChunk(document=obj, order=i, heading=hd[:200], text=t)
-            for i, (hd, t) in enumerate(chunk(obj.content, obj.origin == "medline"))]
+            for i, (hd, t) in enumerate(chunk(obj.content, obj.origin in ("medline", "book")))]
 
 
 def _store(doc, origin):
@@ -168,7 +168,7 @@ def _store_many(docs, origin, counts):
     counts["created"] += len(new)
 
 
-SOURCES = ("corpus", "builtin", "library", "medline")
+SOURCES = ("corpus", "builtin", "library", "medline", "book")
 
 
 def ingest(sources=SOURCES, directory=CORPUS_DIR):
@@ -187,6 +187,11 @@ def ingest(sources=SOURCES, directory=CORPUS_DIR):
     if "medline" in sources:
         from . import medlineplus
         _store_many(medlineplus.load(), "medline", counts)
+    if "book" in sources:
+        from . import books
+        docs = books.load()
+        KnowledgeDocument.objects.filter(origin="book").exclude(slug__in=[d["id"] for d in docs]).delete()  # book removed
+        _store_many(docs, "book", counts)
     from . import retriever
     retriever.invalidate()
     return counts
@@ -196,7 +201,7 @@ def check_urls(timeout=10):
     """HEAD/GET every source URL and record the result (needs internet)."""
     import requests
     results = {}
-    for d in KnowledgeDocument.objects.exclude(review_status=KnowledgeDocument.Review.RETIRED):
+    for d in KnowledgeDocument.objects.exclude(review_status=KnowledgeDocument.Review.RETIRED).exclude(source_url=""):
         try:
             r = requests.head(d.source_url, timeout=timeout, allow_redirects=True,
                               headers={"User-Agent": "medical-rag-source-check/1.0"})

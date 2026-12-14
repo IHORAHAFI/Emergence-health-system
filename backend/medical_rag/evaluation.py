@@ -15,7 +15,7 @@ CASES = [
     # 1. basic medical terminology
     ("terminology", "What does the suffix -itis mean?", dict(doc="medical-word-parts")),
     ("terminology", "What does BP stand for?", dict(doc="medical-abbreviations")),
-    ("terminology", "What does the kidney do?", dict(doc="body-systems")),
+    ("terminology", "What does the kidney do?", dict(doc="book-anatomy-physiology-seer-training-modules-us-nation-kidneys")),
     ("terminology", "What is an HbA1c test?", dict(doc="common-lab-tests")),
     ("terminology", "What is a normal heart rate?", dict(doc="heart-rate")),
     # 2. disease definitions

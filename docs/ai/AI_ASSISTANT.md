@@ -55,6 +55,27 @@ AI components and what each one is:
 
 Feedback is reviewed in Django admin → *Assistant feedbacks* (mark correct / incorrect / unsafe).
 
+## Adding medical books (14 December 2026)
+
+The assistant looks books up and quotes them; it is not a language model trained on them, so it cannot misremember.
+
+1. Put PDF, EPUB, HTML, MD or TXT files in `backend/books_to_read/` (never committed). Only books you may reuse.
+2. Once: `.\venv\Scripts\python.exe -m pip install pypdf` (only needed on your computer, not on the server).
+3. `.\venv\Scripts\python.exe manage.py read_book` (add `--show` to preview the sections without saving).
+4. `.\venv\Scripts\python.exe manage.py ingest_medical_docs`, try some questions, then commit `medical_rag/corpus/books/`.
+
+Left out automatically: contents, index, references, exercises and every sentence that looks like a medicine dose.
+Scanned books (pictures of pages) need OCR first. To remove a book delete its file in `corpus/books/` and ingest again.
+Patient pages rank before books, except for questions about how the body works.
+
+Included: *Anatomy & Physiology*, SEER Training Modules, US National Cancer Institute (free to reuse, credit required:
+https://training.seer.cancer.gov/anatomy/). Sources are no longer shown under answers; the credit is in the side panel
+and every document keeps its source in Django admin.
+
+Staying on topic: pages covering all parts of a question rank higher, weak matches give "not found", and spelling
+correction keeps the first letter ("election" used to become "section"). On 44 new questions about 36 opened the right
+page at the first try (judged by the developer, not a clinician); the misses were then fixed.
+
 ## Update of 13 December 2026: wider knowledge, retrained classifier
 
 - **Knowledge:** 1,016 MedlinePlus health topics (US National Library of Medicine, public-domain summaries, file of

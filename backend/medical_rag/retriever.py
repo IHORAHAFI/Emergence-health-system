@@ -29,6 +29,8 @@ from .wording import lay_expand
 
 log = logging.getLogger(__name__)
 MIN_SCORE = 0.08
+WEAK = 0.3  # below this the best page only shares a side word with the question: better to say "not found"
+RELATED = 0.55  # other pages must score at least this share of the best page
 DISCLAIMER = ("This is general health information, not a diagnosis or treatment plan. It does not "
               "replace a doctor or emergency services.")
 
@@ -87,7 +89,13 @@ class Index:
         self.doc_of_name = np.array(self.doc_of_name, dtype=np.int32)
         self.local = np.array([0.0] * len(ids))
         for c in chunks:
-            self.local[ids[c["id"]]] = 0.0 if c["id"].startswith("mplus-") else LOCAL_BONUS
+            self.local[ids[c["id"]]] = (BOOK_BONUS if c["kind"] == "book" else
+                                         0.0 if c["id"].startswith("mplus-") else LOCAL_BONUS)
+        self.book = self.local == BOOK_BONUS
+        self.doc_words = [set() for _ in ids]
+        for c in chunks:
+            self.doc_words[ids[c["id"]]].update(wording.tokens(f"{c['title']} {c['keywords']} {c['heading']} {c['text']}"))
+        self.ids = ids
         self.names = TfidfVectorizer(analyzer=wording.grams, sublinear_tf=True, dtype=np.float32)
         self.names_m = self.names.fit_transform(names)
         self.body = TfidfVectorizer(analyzer=wording.tokens, sublinear_tf=True, dtype=np.float32)
@@ -98,7 +106,7 @@ class Index:
         title_words = {w for n in names for w in re.findall(r"[a-z]+", n.lower())}
         self.spelling = wording.SpellingFixer(title_words, set(self.idf) | set(self.names.vocabulary_))
 
-    def rank(self, query):
+    def rank(self, query, how_it_works=False):
         """One score per chunk."""
         import numpy as np
         n_docs = len(self.local)
@@ -108,6 +116,8 @@ class Index:
         body = (self.body_m @ self.body.transform([query]).T).toarray()[:, 0]
         doc = W_NAME * name + W_CHARS * chars
         doc = doc + np.where(doc > 0, self.local, 0)
+        if how_it_works:  # "how do kidneys work" is answered by the book about the body, not by a kidney disease
+            doc = doc + np.where(self.book & (name > 0.5), HOW_BONUS, 0)
         return doc[self.doc_of_chunk] + W_BODY * body
 
     def coverage(self, question, docs):
@@ -125,6 +135,24 @@ class Index:
             found += weight * any(words & t for t in texts)
         return found / total if total else 1.0
 
+    def book_about(self, question):
+        """Is there a book section named after what the question is about ("what does the liver do" -> Liver)?"""
+        m = (self.names_m @ self.names.transform([question]).T).toarray()[:, 0]
+        return bool((m[self.book[self.doc_of_name]] > 0.5).any())
+
+    def asked_words(self, question):
+        """[(set of words that may answer it, weight)] for every specific thing the question mentions."""
+        rare = max(self.idf.values(), default=1.0)
+        groups, rest = wording.phrases(question)
+        if wording.foreign(question):
+            rest = [w for w in rest if w in self.idf]
+        return [(g, max((self.idf.get(w, rare) for w in g), default=rare)) for g in groups + [{w} for w in rest]]
+
+    def share(self, asked, doc_id):
+        """How much of the question one whole document covers (0..1)."""
+        total = sum(w for _, w in asked)
+        return sum(w for g, w in asked if g & self.doc_words[self.ids[doc_id]]) / total if total else 1.0
+
     def name_score(self, query):
         """How closely the question matches the NAME of some topic (0..1)."""
         m = (self.names_m @ self.names.transform([query]).T)
@@ -141,6 +169,7 @@ class Index:
 
 
 W_NAME, W_BODY, W_CHARS, LOCAL_BONUS = 1.0, 1.0, 0.3, 0.15
+BOOK_BONUS, HOW_BONUS = -0.2, 1.0  # patient pages first, unless the question is how the body works
 
 
 def _cache_file():
@@ -219,7 +248,7 @@ def expand(question):
     """lay_expand + search hints for the kind of question (anatomy, word meaning, abbreviation)."""
     q = question.lower()
     extra = []
-    if re.search(r"\bwhat (does|do) (the |your |my |our )?\w+ do\b|\bfunction of\b", q):
+    if _HOW_IT_WORKS.search(q) and not _index_now().book_about(q):
         extra.append("anatomy physiology organ function body system what they do")
     if re.search(r"\b(stand for|abbreviation|short for)\b", q):
         extra.append("abbreviation abbreviations")
@@ -228,9 +257,17 @@ def expand(question):
     return lay_expand(question) + (" " + " ".join(extra) if extra else "")
 
 
+_ABOUT_APP = re.compile(r"\b(app|application|website|site|page|button|account|log ?in|password|profile|request\w*|book\w*|appointments?|"
+                        r"results?|ambulance|hospitals?|emergency|call|contact|send|location|history|record\w*|vital\w*|readings?|"
+                        r"notifications?|upload|download|system|assistant|you|tests?|doctor|nurse|share|watch|device|sensor|"
+                        r"demande\w*|compte|urgence)\b", re.I)
+_HOW_IT_WORKS = re.compile(r"\bhow (do|does) (the |your |my |our |a )?[\w ]{2,25} (work|function)s?\b|\bfunctions? of\b|"
+                           r"\bwhat (do|does) (the |your |my |our |a )?[\w ]{2,25} do\b|\bwhat (is|are) (the |your |my |our |a )?[\w ]{2,25} for\b|\bwhere (is|are) (the |your |my |our |a )", re.I)
+
+
 def _rank(question):
     idx = _index_now()
-    return idx.rank(question), idx.chunks
+    return idx.rank(question, bool(_HOW_IT_WORKS.search(question))), idx.chunks
 
 
 def retrieve(question, k=3):
@@ -240,7 +277,13 @@ def retrieve(question, k=3):
     for s, c in zip(scores, chunks):
         if s >= MIN_SCORE and (c["id"] not in best or s > best[c["id"]][0]):
             best[c["id"]] = (float(s), c)
-    return sorted(best.values(), key=lambda t: t[0], reverse=True)[:k]
+    found = sorted(best.values(), key=lambda t: t[0], reverse=True)[:10]
+    # A page about only half of the question ("exercise" for "exercise while pregnant") goes below one about all of it.
+    idx = _index_now()
+    asked = idx.asked_words(question)
+    found = sorted(((s * (0.7 + 0.3 * idx.share(asked, c["id"])), c) for s, c in found), key=lambda t: t[0], reverse=True)
+    # ... and a page much weaker than the best one is about something else
+    return [(s, c) for s, c in found if s >= MIN_SCORE and s >= RELATED * found[0][0]][:k]
 
 
 def passages_for(question, docs, per_doc=4, limit=10):
@@ -303,7 +346,7 @@ def _shorten(text, limit=MAX_SECTION):
     cut = max(text.rfind(". ", 0, limit), text.rfind(".\n", 0, limit), text.rfind("\n- ", 0, limit) - 1)
     kept = (text[:cut + 1] if cut > 200 else text[:limit].rsplit(" ", 1)[0]).rstrip()
     urgent = [l for l in re.split(r"\n|(?<=\.) ", text[len(kept):]) if _GET_HELP.search(l)][:2]  # never cut these off
-    return "\n".join([kept] + [u.strip() for u in urgent] + ["(More on the source page.)"])
+    return "\n".join([kept] + [u.strip() for u in urgent] + [])
 
 
 def _wanted_headings(question):
@@ -316,13 +359,15 @@ def _extractive(question, docs, passages):
     top = docs[0][1]
     relevant = [p for p in passages if p["id"] == top["id"]] or [top]
     every = _index_now().sections(top["id"]) or relevant
+    if top["kind"] == "book":  # one subject in several parts: the beginning, then the part that fits the question
+        return _from_book(question, top, every), []
     heads = _wanted_headings(question)
     chosen = []
     for h in heads:
         chosen += [c for c in every if re.search(h, c["heading"], re.I)][:1]
     note = ""
     if heads and not chosen and len(every) > 1:
-        note = "My source has no separate section about exactly that, so here is its general information.\n\n"
+        note = "I have no separate information about exactly that, so here is the general information.\n\n"
     if not chosen and _WHOLE_TOPIC.match(question):
         chosen = every[:1] + [c for c in every if re.search("symptom|signs", c["heading"], re.I)][:1]
     if not chosen:
@@ -342,6 +387,37 @@ def _extractive(question, docs, passages):
         size += len(text)
         out.append(c["text"] and (text if len(every) == 1 else f"{c['heading'].rstrip(':')}{_colon(c['heading'])}\n{text}"))
     return note + "\n\n".join(out), [c for c in every if c["order"] not in shown]
+
+
+_DOES = re.compile(r"\b(functions?|filters?|filtered|pumps?|produc|remov|secret|controls?|regulat|stores?|storage|protects?|"
+                   r"responsible|helps?|allows?|carr(y|ies))", re.I)
+_PLACE = re.compile(r"\b(locat|lies?|situated|beneath|behind|between|above|below|side)", re.I)
+
+
+def _from_book(question, top, every):
+    """Books are written for students: a plain sentence from our own notes first, then the one to three paragraphs
+    that fit the question, not the whole section."""
+    text = "\n".join(c["text"] for c in every)
+    name = set(wording.topic_words(top["title"]))
+    plain = ""
+    if _HOW_IT_WORKS.search(question):
+        for c in _index_now().sections("body-systems"):
+            lines = [s for s in re.split(r"(?<=\.) ", c["text"]) if name & set(wording.tokens(s))]
+            if lines:
+                plain = " ".join(lines) + "\n\n"
+                break
+    paragraphs = re.split(r"\n(?!- )", text)  # a list stays with its paragraph
+    fits = _PLACE if re.search(r"\bwhere\b", question, re.I) else _DOES if _HOW_IT_WORKS.search(question) else None
+    asked = set(wording.topic_words(question))
+    points = [(len(fits.findall(p)) if fits else 2 * len(asked & set(wording.tokens(p)))) + (i == 0)
+              for i, p in enumerate(paragraphs)]
+    chosen, size = set(), 0
+    for i in sorted(range(len(paragraphs)), key=lambda i: -points[i]):
+        if chosen and (size + len(paragraphs[i]) > MAX_SECTION or not points[i]):
+            continue
+        chosen.add(i)
+        size += len(paragraphs[i])
+    return plain + "\n".join(_shorten(paragraphs[i]) for i in sorted(chosen))
 
 
 _COMPARE = re.compile(r"\b(difference|differ|different|vs|versus|compare)\b", re.I)
@@ -433,7 +509,7 @@ def _search(query, medical):
     """(documents, passages) that really cover the question, or ([], [])."""
     docs = retrieve(query)
     least = STRICT_COVERAGE if not medical else NAMED_COVERAGE if docs and _index_now().named_in(query, docs) else MIN_COVERAGE
-    if docs and not _covers(query, docs, least):
+    if docs and (docs[0][0] < WEAK or not _covers(query, docs, least)):
         docs = []
     return docs, passages_for(query, docs) if docs else []
 
@@ -481,6 +557,8 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
     if intent["intent"] == "emergency" and not profile["emergency"]:
         # the classifier may ADD an emergency (recall first); it can never remove one found by the rules
         profile = {**profile, "emergency": True, "emergency_topic": True}
+    if intent["intent"] == "app_help" and not _ABOUT_APP.search(question):
+        intent = {**intent, "intent": "medical_info"}  # "how does digestion work" is not about the app
     flags = profile["red_flags"]
     suggestions = recommendations.suggest(intent["intent"], role, profile["emergency"], recently_suggested, question)
     conversational = intent["intent"] in conversation.CONVERSATIONAL and not profile["emergency"]
@@ -494,7 +572,7 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
             "safety": {k: profile[k] for k in ("emergency", "emergency_topic", "medication", "diagnosis_request")}}
     try:
         idx = _index_now()
-        search_q = idx.spelling.fix(search_q)
+        search_q = wording.rephrase(idx.spelling.fix(search_q))
         named = idx.name_score(lay_expand(search_q)) >= 0.7
         medical = profile["medical"] or named or bool(wording.phrases(search_q)[0])
         off_topic = (intent["intent"] == "out_of_scope" and not profile["medical"] and idx.name_score(search_q) < 0.75

@@ -18,13 +18,13 @@
     <div class="card">
       <div class="card-header d-flex align-items-center gap-2 flex-wrap">
         <i class="bi bi-chat-square-heart text-primary fs-5"></i><span>Health information assistant</span>
-        <span class="badge bg-light text-primary border">Trusted sources only</span>
+        <span class="badge bg-light text-primary border">Medical books and trusted health information</span>
         <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" id="clear" title="Start a new conversation">
           <i class="bi bi-plus-square"></i> New / clear</button>
       </div>
       <div class="card-body">
         <div class="chat-box mb-3" id="chat" aria-live="polite">
-          <div class="msg bot">Hello. Ask a health question in your own words, short or long - a symptom, a disease, pregnancy, children, food, sleep, worries, a test, a medicine or first aid. You can ask follow-up questions like "is it dangerous?" or "how is it treated?". I answer from trusted sources (WHO, RBC, NIH/MedlinePlus, CDC, NHS) and show them. <b>I cannot diagnose you, prescribe, or give a personal dose.</b></div>
+          <div class="msg bot">Hello. Ask a health question in your own words, short or long - a symptom, a disease, pregnancy, children, food, sleep, worries, a test, a medicine or first aid. You can ask follow-up questions like "is it dangerous?" or "how is it treated?". I answer from medical books and trusted health information. <b>I cannot diagnose you, prescribe, or give a personal dose.</b></div>
         </div>
         <form id="ask" class="d-flex gap-2">{% csrf_token %}
           <label for="q" class="visually-hidden">Your question</label>
@@ -68,7 +68,7 @@
       <p class="small text-muted mt-2 mb-0">Only you can see these. They are deleted automatically after {{ history_days }} days.</p>
     </div>
     {% endif %}
-    <div class="card p-3 mb-3"><h2 class="h6"><i class="bi bi-info-circle text-primary"></i> Medical disclaimer</h2><p class="small mb-0">{{ disclaimer }} Every answer lists its sources. Sources marked "pending review" have not yet been checked by a clinician here.</p></div>
+    <div class="card p-3 mb-3"><h2 class="h6"><i class="bi bi-info-circle text-primary"></i> Medical disclaimer</h2><p class="small mb-0">{{ disclaimer }} Some of this information has not yet been checked by a clinician here. The assistant's knowledge comes from WHO, RBC, CDC, NHS, MedlinePlus (US National Library of Medicine) and the US National Cancer Institute.</p></div>
     <div class="card p-3"><h2 class="h6"><i class="bi bi-journal-medical text-primary"></i> Medical information</h2><p class="small mb-2">Browse diseases and conditions by category.</p><a class="btn btn-outline-primary btn-sm" href="{% url 'disease_list' %}">Open library</a></div>
   </div>
 </div>
@@ -82,11 +82,11 @@ const greeting = chat.innerHTML;
 
 function add(cls, html) { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; chat.appendChild(d); chat.scrollTop = chat.scrollHeight; return d; }
 
-// minimal, safe formatting: escape first, then **bold**, bullet lines and [n] citation markers
+// minimal, safe formatting: escape first, then **bold**, bullet lines ; [n] citation markers are not shown
 function fmt(text) {
   const lines = E(text).split('\n'); let html = '', inList = false;
   for (let l of lines) {
-    l = l.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[(\d+)\]/g, '<sup class="text-primary">[$1]</sup>');
+    l = l.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/ ?\[\d+\]/g, '');
     if (/^\s*[-•*] /.test(l)) { if (!inList) { html += '<ul>'; inList = true; } html += '<li>' + l.replace(/^\s*[-•*] /, '') + '</li>'; continue; }
     if (inList) { html += '</ul>'; inList = false; }
     if (/^#{1,4} /.test(l)) l = '<b>' + l.replace(/^#{1,4} /, '') + '</b>';
@@ -103,17 +103,13 @@ function render(d) {
   if (!d.ok) return html + E(d.error || 'No answer.');
   html += fmt(d.answer);
   if (d.used_vitals) html += '<div class="small text-muted mt-1"><i class="bi bi-activity"></i> Your latest recorded vital signs were used for this explanation.</div>';
-  if (d.sources && d.sources.length) html += '<div class="src"><b>Sources</b><ol class="mb-0 ps-3">' + d.sources.map(s =>
-      `<li${s.n ? ` value="${s.n}"` : ''}><a href="${E(s.url)}" target="_blank" rel="noopener">${E(s.source)}</a> - ${E(s.title)}`
-      + (s.published ? ` <span class="text-muted">(${E(s.published)})</span>` : '')
-      + (s.reviewed ? ' <span class="badge bg-success-subtle text-success border">clinically reviewed</span>' : ' <span class="badge bg-warning-subtle text-dark border">pending review</span>') + '</li>').join('') + '</ol></div>';
   if (d.library && d.library.length) html += '<div class="src"><b>Read more:</b> ' + d.library.map(l => `<a href="${E(l.url)}">${E(l.name)}</a>`).join(' · ') + '</div>';
   if (d.follow_up && d.follow_up.length) html += '<div class="d-flex flex-wrap gap-1 mt-2">' + d.follow_up.map(f => `<span class="badge rounded-pill text-bg-light border">${E(f)}</span>`).join('') + '</div>';
   if (d.related && d.related.length) html += '<div class="mt-2"><div class="small text-muted mb-1">You can also ask</div><div class="d-flex flex-wrap gap-1">' + d.related.map(r =>
       `<button type="button" class="btn btn-sm btn-light border text-start" data-ask="${E(r)}">${E(r)}</button>`).join('') + '</div></div>';
   if (d.suggestions && d.suggestions.length) html += '<div class="d-flex flex-wrap gap-1 mt-2" aria-label="Suggested next steps">' + d.suggestions.map(s =>
       `<a class="btn btn-sm ${s.pinned ? 'btn-danger' : 'btn-outline-primary'}" href="${E(ACTIONS[s.action] || '#')}" title="${E(s.reason)}" data-sugg="${E(s.id)}">${E(s.label)}</a>`).join('') + '</div>';
-  if (d.mode !== 'conversation') html += `<div class="small text-muted mt-1">${E(d.disclaimer || '')}${d.mode === 'llm_grounded' ? ' · AI-written from the sources above' : d.mode === 'extractive' ? ' · quoted from the sources above' : ''}</div>`;
+  if (d.mode !== 'conversation') html += `<div class="small text-muted mt-1">${E(d.disclaimer || '')}${d.mode === 'llm_grounded' ? ' Written by AI.' : ''}</div>`;
   if (d.response_id) html += `<div class="small mt-1 d-flex gap-2 align-items-center" data-fb="${E(d.response_id)}" data-msg="${E(d.message_id || '')}">
       <span class="text-muted">Was this helpful?</span>
       <button type="button" class="btn btn-sm btn-link p-0" data-rate="helpful" aria-label="Helpful"><i class="bi bi-hand-thumbs-up"></i></button>
@@ -156,7 +152,7 @@ async function api(url, opts = {}) {
 
 async function ask(q) {
   add('user', E(q));
-  const wait = add('bot', '<span class="text-muted"><span class="spinner-border spinner-border-sm"></span> Searching trusted sources…</span>');
+  const wait = add('bot', '<span class="text-muted"><span class="spinner-border spinner-border-sm"></span> Searching for the answer…</span>');
   const save = document.getElementById('save'), vit = document.getElementById('vitals'), emref = document.getElementById('emref');
   try {
     const d = await api("{% url 'assistant_ask' %}", {method: 'POST', body: JSON.stringify({

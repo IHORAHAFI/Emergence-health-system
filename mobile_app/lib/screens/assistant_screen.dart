@@ -331,7 +331,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Widget _bubble(_Msg m) {
     final d = m.data;
     final library = List<Map<String, dynamic>>.from((d?['library'] ?? const []).map((e) => Map<String, dynamic>.from(e)));
-    final sources = List<Map<String, dynamic>>.from((d?['sources'] ?? const []).map((e) => Map<String, dynamic>.from(e)));
     return Align(
       alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -353,7 +352,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ),
             const SizedBox(height: 10),
           ],
-          Text(m.text, style: TextStyle(color: m.mine ? Colors.white : null, fontSize: 15, height: 1.4)),
+          Text(m.text.replaceAll(RegExp(r' ?\[\d+\]'), ''), style: TextStyle(color: m.mine ? Colors.white : null, fontSize: 15, height: 1.4)),
           if (d?['used_vitals'] == true)
             const Padding(
               padding: EdgeInsets.only(top: 6),
@@ -370,11 +369,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       context, MaterialPageRoute(builder: (_) => DiseaseDetailScreen(slug: e['slug']))),
                 ),
             ]),
-          ],
-          if (sources.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Sources: ${sources.map((s) => s['source']).toSet().join(', ')}',
-                style: const TextStyle(fontSize: 11, color: Colors.black45)),
           ],
           if (d != null && (d['suggestions'] as List?)?.isNotEmpty == true) ...[
             const SizedBox(height: 10),

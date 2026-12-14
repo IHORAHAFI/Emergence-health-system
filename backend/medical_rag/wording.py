@@ -82,6 +82,7 @@ LAY_TERMS = {
     # blood pressure, heart, breathing
     "high blood pressure": "hypertension", "low blood pressure": "hypotension", "heart attack": "coronary heart attack",
     "heart beats fast": "palpitations tachycardia arrhythmia", "heart is beating fast": "palpitations tachycardia arrhythmia",
+    "beats very fast": "palpitations arrhythmia", "beating very fast": "palpitations arrhythmia", "beats fast": "palpitations arrhythmia",
     "heart racing": "palpitations tachycardia arrhythmia", "pulse": "heart rate pulse", "bp": "blood pressure",
     "short of breath": "shortness of breath difficulty breathing", "can't breathe": "difficulty breathing",
     "oxygen level": "oxygen saturation SpO2", "spo2": "oxygen saturation", "wheezing": "asthma wheezing",
@@ -160,7 +161,7 @@ LAY_TERMS = {
     "blood in my urine": "urine bladder kidney bleeding", "black stool": "gastrointestinal bleeding",
     "can't hold urine": "urinary incontinence", "leak urine": "urinary incontinence", "wets the bed": "bedwetting",
     "wet the bed": "bedwetting", "skips beats": "arrhythmia palpitations", "heart jumps": "arrhythmia palpitations",
-    "pounding heart": "palpitations arrhythmia", "stiff neck": "neck injuries disorders", "neck pain": "neck injuries disorders",
+    "pounding heart": "palpitations arrhythmia", "stiff neck": "neck injuries disorders", "neck is stiff": "neck injuries disorders", "neck pain": "neck injuries disorders",
     "sore shoulder": "shoulder injuries disorders", "waist pain": "back pain", "lower back": "back pain",
     "heel pain": "heel injuries disorders", "leg pain": "leg injuries disorders", "hand pain": "hand injuries disorders",
     "tennis elbow": "elbow injuries", "hip pain": "hip injuries disorders", "chest infection": "pneumonia bronchitis",
@@ -180,7 +181,7 @@ LAY_TERMS = {
     "nappy rash": "diaper rash", "colic": "common infant newborn problems", "crying baby": "common infant newborn problems",
     "antenatal": "prenatal care pregnancy", "anc": "prenatal care pregnancy", "morning sickness": "morning sickness pregnancy",
     "labour": "childbirth", "labor": "childbirth", "menses": "menstruation menstrual period", "ovulation": "ovulation fertility",
-    "womb": "uterus uterine", "fibroids": "uterine fibroids", "breast lump": "breast diseases", "low sperm": "male infertility",
+    "womb": "uterus uterine", "fibroids": "uterine fibroids", "breast lump": "breast diseases", "lump in my breast": "breast diseases", "lumps in my breast": "breast diseases", "low sperm": "male infertility",
     "gonorrhea": "gonorrhea", "gono": "gonorrhea", "bilharzia": "schistosomiasis parasitic diseases", "jiggers": "parasitic diseases skin",
     "lice": "head lice body lice", "bed bugs": "bedbugs", "scabies": "scabies", "kwashiorkor": "malnutrition",
     "malnourished": "malnutrition", "vitamins": "vitamins", "salt": "sodium", "sweets": "dietary sugars carbohydrates",
@@ -198,6 +199,24 @@ LAY_TERMS = {
     "not breathing": "unresponsive not breathing cpr cardiac arrest", "unconscious": "unresponsive unconscious",
     "collapsed": "unresponsive collapse", "choking": "choking airway",
 }
+
+# Questions whose own words point to the wrong page ("why do I feel cold" is not about the common cold).
+REPHRASE = [(re.compile(p, re.I), r) for p, r in (
+    (r".*\bwhy\b.*\bneed\b.*\bsleep.*", "healthy sleep why is sleep important"),
+    (r".*\b(losing|lose|lost) weight (without|for no reason).*", "body weight unexplained weight loss"),
+    (r".*\b(how (much|many hours)|hours)\b.*\bsleep.*", "healthy sleep how much sleep do I need"),
+    (r".*\b(know|tell|sure|signs?|check|find out)\b.*\b(if|that|whether|of)?\b.*\b(i am|i'm|im|being) pregnant.*", "signs of pregnancy"),
+    (r".*\blips?\b.*\b(crack|dry|peel)\w*.*|.*\b(crack|dry|peel)\w*\b.*\blips?\b.*", "dry lips mouth disorders"),
+    (r".*\b(exercise|sport|gym|work out)\b.*\b(pregnant|pregnancy)\b.*", "pregnancy physical activity active"),
+    (r"\b(feel(ing)?|am|i'm|always|so|get(ting)?) (so |very |too |always )?cold\b(?! sore)", "chills low body temperature"),
+)]
+
+
+def rephrase(question):
+    for pattern, better in REPHRASE:
+        question = pattern.sub(better, question)
+    return question
+
 
 TRANSLATE = {
     # French
@@ -279,6 +298,7 @@ class SpellingFixer:
             w = m.group(0)
             if len(w) < 5 or w in STOP or stem(w) in self.stems or w in TRANSLATE or w in LAY_TERMS:
                 return w
-            close = difflib.get_close_matches(w, self.words, n=1, cutoff=0.8)
+            # a typing mistake almost never changes the first letter: "election" is not "section"
+            close = [c for c in difflib.get_close_matches(w, self.words, n=3, cutoff=0.8) if c[0] == w[0]]
             return close[0] if close else w
         return _WORD.sub(one, question.lower())

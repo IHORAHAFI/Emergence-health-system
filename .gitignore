@@ -15,3 +15,6 @@ backend/ai_training/models/*
 # Filled review files contain real (de-identified) user messages: never commit them
 backend/ai_training/review/*.csv
 !backend/ai_training/review/*_TEMPLATE.csv
+
+# Books to read into the assistant (may be copyrighted): only the prepared corpus/books/*.json.gz is kept
+backend/books_to_read/
