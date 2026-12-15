@@ -1,0 +1,7 @@
+# Wokwi for VS Code: build the sketch first (arduino-cli, board esp32:esp32:esp32, output to build/),
+# then "Wokwi: Start Simulator". The serial port is served on rfc2217://localhost:4000 for the bridge.
+[wokwi]
+version = 1
+firmware = "build/sketch.ino.bin"
+elf = "build/sketch.ino.elf"
+rfc2217ServerPort = 4000

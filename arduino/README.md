@@ -20,6 +20,7 @@ Operator dashboard "IoT devices (Arduino)" panel     Patient app: Results > IoT 
 |---|---|
 | `arduino/emergency_monitor/emergency_monitor.ino` | Firmware (Uno/Nano/Mega). `SIMULATION_MODE 1` = demo values, `0` = real sensors only |
 | `arduino/tools/virtual_arduino.py` | Stands in for the board when none is connected (same protocol) |
+| `arduino/wokwi_monitor/` | ESP32 circuit for the Wokwi simulator (SIMULATED only), see its README |
 | `backend/patient_monitoring/bridge/serial_parser.py` | Parses and checks one serial line |
 | `backend/patient_monitoring/bridge/serial_bridge.py` | Serial reading, reconnects, spool when Django is down, lock file |
 | `backend/patient_monitoring/management/commands/run_arduino_bridge.py` | start / stop / status / command |
