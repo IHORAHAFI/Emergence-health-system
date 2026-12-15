@@ -80,4 +80,5 @@ The TLS certificate is not checked (`setInsecure`), which is acceptable for a de
   set the clock by NTP and stamped each message (no post was made: token left empty).
 * `backend/patient_monitoring/test_wokwi.py`: the captured lines pass through the real parser and ingest
   code and are stored as SIMULATED; a REAL-registered device refuses them.
-* Not yet run: the full chain through the bridge or the Wi-Fi post to the live server.
+* 2026-12-16: Wi-Fi mode (option B) posted to the live Render server, HTTP 200 for every batch.
+* Not yet run: option A through the serial bridge.
