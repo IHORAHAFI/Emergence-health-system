@@ -2,6 +2,7 @@
 {% load static %}
 {% block title %}Tracking {{ em.reference }}{% endblock %}
 {% block page_title %}Tracking {{ em.reference }}{% endblock %}
+{% block page_icon %}bi-geo-alt{% endblock %}{% block page_subtitle %}Follow your ambulance and request status live.{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
   <h2 class="h3 mb-0">Emergency {{ em.reference }} <span class="badge prio-{{ em.priority }}">{{ em.priority }}</span></h2>

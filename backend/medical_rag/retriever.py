@@ -89,12 +89,9 @@ class Index:
         self.doc_of_name = np.array(self.doc_of_name, dtype=np.int32)
         self.local = np.array([0.0] * len(ids))
         for c in chunks:
-            self.local[ids[c["id"]]] = (BOOK_BONUS if c["kind"] == "book" else
+            self.local[ids[c["id"]]] = (BOOK_BONUS if c["kind"] in ("book", "textbook") else
                                          0.0 if c["id"].startswith("mplus-") else LOCAL_BONUS)
         self.book = self.local == BOOK_BONUS
-        self.doc_words = [set() for _ in ids]
-        for c in chunks:
-            self.doc_words[ids[c["id"]]].update(wording.tokens(f"{c['title']} {c['keywords']} {c['heading']} {c['text']}"))
         self.ids = ids
         self.names = TfidfVectorizer(analyzer=wording.grams, sublinear_tf=True, dtype=np.float32)
         self.names_m = self.names.fit_transform(names)
@@ -150,8 +147,14 @@ class Index:
 
     def share(self, asked, doc_id):
         """How much of the question one whole document covers (0..1)."""
+        import numpy as np
         total = sum(w for _, w in asked)
-        return sum(w for g, w in asked if g & self.doc_words[self.ids[doc_id]]) / total if total else 1.0
+        if not total:
+            return 1.0
+        rows = np.flatnonzero(self.doc_of_chunk == self.ids[doc_id])
+        present = set(self.body_m[rows].indices.tolist())  # column numbers of every word in the document
+        column = self.body.vocabulary_
+        return sum(w for g, w in asked if any(column.get(t, -1) in present for t in g)) / total
 
     def name_score(self, query):
         """How closely the question matches the NAME of some topic (0..1)."""
@@ -283,7 +286,10 @@ def retrieve(question, k=3):
     asked = idx.asked_words(question)
     found = sorted(((s * (0.7 + 0.3 * idx.share(asked, c["id"])), c) for s, c in found), key=lambda t: t[0], reverse=True)
     # ... and a page much weaker than the best one is about something else
-    return [(s, c) for s, c in found if s >= MIN_SCORE and s >= RELATED * found[0][0]][:k]
+    found = [(s, c) for s, c in found if s >= MIN_SCORE and s >= RELATED * found[0][0]]
+    # several books explain the same disease: one book page is enough, so other topics stay visible
+    first_book = next((i for i, (_, c) in enumerate(found) if c["kind"] in ("book", "textbook")), None)
+    return [t for i, t in enumerate(found) if i == first_book or t[1]["kind"] not in ("book", "textbook")][:k]
 
 
 def passages_for(question, docs, per_doc=4, limit=10):
@@ -376,7 +382,7 @@ def _extractive(question, docs, passages):
     chosen += [c for c in every if _URGENT.search(c["heading"])][:1]
     if len(every) <= 4:
         chosen += every
-    out, size, shown = [], 0, set()
+    out, size, shown, shown_heads = [], 0, set(), []
     for c in chosen:
         if c["order"] in shown:
             continue
@@ -385,7 +391,9 @@ def _extractive(question, docs, passages):
             continue
         shown.add(c["order"])
         size += len(text)
-        out.append(c["text"] and (text if len(every) == 1 else f"{c['heading'].rstrip(':')}{_colon(c['heading'])}\n{text}"))
+        same = bool(shown_heads) and shown_heads[-1] == c["heading"]  # a long section cut in two keeps one heading
+        shown_heads.append(c["heading"])
+        out.append(c["text"] and (text if len(every) == 1 or same else f"{c['heading'].rstrip(':')}{_colon(c['heading'])}\n{text}"))
     return note + "\n\n".join(out), [c for c in every if c["order"] not in shown]
 
 

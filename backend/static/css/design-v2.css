@@ -309,3 +309,16 @@ body[data-role="patient"] .sidebar .brand { background: #fff; color: #0b2a6b !im
 body[data-role="patient"] .sidebar .brand-mark { background: transparent; color: #e11d2e; }
 body[data-role="patient"] .sidebar nav.nav { padding-top: 0; }
 body[data-role="patient"] .sidebar .nav-link.sos { margin: 0 0 1.4rem; box-shadow: 0 0 0 100vmax #fff; clip-path: inset(-1px -100vmax -1.2rem -100vmax); border-color: #fecaca; }
+
+/* ---- Patient pages: one look, taken from the dashboard and the diseases pages ---- */
+body[data-role="patient"] .p-hero,
+body[data-role="patient"] .page-header { background: linear-gradient(100deg,#dbeafe 0%,#eef5ff 55%,#e0ecfd 100%); border: 1px solid #d6e5fb;
+  border-radius: 16px; padding: 16px 22px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+.p-hero .ic { width: 52px; height: 52px; border-radius: 50%; background: #1d4ed8; color: #fff; display: grid; place-items: center; font-size: 1.5rem; flex: none; }
+body[data-role="patient"] .p-hero h1,
+body[data-role="patient"] .page-header h1 { font-size: 1.75rem; font-weight: 800; color: #0b2a5b; margin: 0; }
+body[data-role="patient"] .p-hero .sub,
+body[data-role="patient"] .page-header .subtitle { color: #1e3a5f; margin: 2px 0 0; font-size: .95rem; }
+.p-warn { background: #fdecec; border: 1px solid #f6c9c9; color: #b91c1c; border-radius: 14px; padding: 12px 18px; }
+.p-warn a { color: #b91c1c; font-weight: 700; text-decoration: underline; }
+body[data-role="patient"] .sidebar .nav-link > span:not(.badge) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }

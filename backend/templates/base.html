@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
-  <link rel="stylesheet" href="{% static 'css/design-v2.css' %}">
+  <link rel="stylesheet" href="{% static 'css/design-v2.css' %}?v=20261215c">
   <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
   <meta name="theme-color" content="#0f766e">
   <link rel="icon" href="{% static 'img/icon.svg' %}" type="image/svg+xml">
@@ -60,7 +60,7 @@
 <main class="container py-4" id="main" tabindex="-1">
 {% endif %}
       {% block breadcrumbs %}{% endblock %}
-      {% block h1 %}<h1 class="page-h1">{% block page_title %}{% endblock %}</h1>{% endblock %}
+      {% block h1 %}{% if user.role == 'patient' %}<div class="p-hero"><div class="ic" aria-hidden="true"><i class="bi {% block page_icon %}bi-heart-pulse{% endblock %}"></i></div><div>{% endif %}<h1{% if user.role != 'patient' %} class="page-h1"{% endif %}>{% block page_title %}{% endblock %}</h1>{% if user.role == 'patient' %}<p class="sub">{% block page_subtitle %}{% endblock %}</p></div></div>{% endif %}{% endblock %}
       {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show d-flex gap-2" role="{% if m.tags == 'error' or m.tags == 'warning' %}alert{% else %}status{% endif %}"><i class="bi {% if m.tags == 'success' %}bi-check-circle-fill{% elif m.tags == 'error' %}bi-x-octagon-fill{% elif m.tags == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %}" aria-hidden="true"></i><div>{{ m }}</div><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% translate 'Close message' %}"></button></div>{% endfor %}
       {% block content %}{% endblock %}
 {% if user.is_authenticated %}

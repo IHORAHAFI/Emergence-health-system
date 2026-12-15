@@ -1,4 +1,5 @@
 """Web pages for patients and ambulance crews (the mobile app offers the same via /api/)."""
+from django.utils.translation import gettext as _
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -367,7 +368,9 @@ def request_contact(request):
         messages.success(request, "Your request was sent. An operator has been alerted and a health professional "
                                   "will contact you.")
         return redirect("request_contact")
-    return render(request, "portal/request_contact.html", {"open_req": open_req})
+    topics = [_("Question about my medicine"), _("Question about my test results"), _("Advice about a long-term condition"),
+              _("I feel unwell, but it is not an emergency"), _("Pregnancy or my child's health")]
+    return render(request, "portal/request_contact.html", {"open_req": open_req, "topics": topics})
 
 
 @login_required

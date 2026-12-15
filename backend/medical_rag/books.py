@@ -26,6 +26,7 @@ SKIP = re.compile(r"^\W*(\d[\d.]*\s*)?(table of )?(contents|index|references?|bi
                   r"quiz|foreword|preface|suggested citation|dedication|notes|list of (tables|figures))\b.{0,20}$", re.I)
 DOSE = re.compile(r"\d[\d.,]*\s*(-\s*\d+\s*)?(mg|mcg|µg|micrograms?|milligrams?|iu|units?|ml|millilit(re|er)s?|g)\b(?!\s*/\s*d?l\b)"
                   r"(?=[^.]{0,60}\b(/\s*kg|per kg|kg|daily|a day|per day|once|twice|times|every|hourly|orally|oral|iv|im|dose|tablets?|stat)\b)"
+                  r"|\d[\d.,]*\s*(mg|mcg|µg|micrograms?|milligrams?|iu|units?)\b(?!\s*/\s*(d?l|ml)\b)(?! of (insulin )?(the|a) )"
                   r"|\b(give|take|administer|inject)\b[^.]{0,60}\d[\d.,]*\s*(mg|mcg|µg|iu|units?|ml|g)\b(?!\s*/\s*d?l\b)", re.I)
 
 
@@ -152,6 +153,120 @@ def read(path):
     raise ValueError(f"{kind or 'this'} files are not supported (use PDF, EPUB, HTML, MD or TXT)")
 
 
+# ------------------------------------------------------------------ open textbooks of the NCBI Bookshelf (XML)
+STAFF_SECTION = re.compile(r"nursing (diagnos|process|considerations|care plan|implications)|outcome identification|^evaluation$|^planning$|learning (activit|objectiv)|"
+                           r"checklist|sample documentation|documentation|case stud|scenario|critical thinking|reflective|next generation|unfolding|"
+                           r"answer key|video|implementing interventions|^medication management$|sbar|care map|concept map|administer|"
+                           r"(recognize|analyze) cues|take action|evaluate outcomes|procedure|insertion|apply(ing)? |putting it all together|spotlight application|delegat|standards? of|nclex", re.I)
+STAFF = re.compile(r"\bnurs(e|es|ing)\b|\bthe (client|patient)'s (chart|care plan)|\b(RN|LPN|VN|AP|UAP|CNA|NCLEX)s?\b|health care team|"
+                   r"\bdocument(ed|ation|ing)?\b|per agency policy|as prescribed|\badminister|the student|this (chapter|section|book)|"
+                   r"^\(?see\b|see (figure|table|the)|\bsee\s+for\b|(figure|table) \d|view the|for more information|read more|review (the|information)", re.I)
+RENAME = [(re.compile(p, re.I), r) for p, r in (
+    (r"^(overview|introduction|pathophysiology|description|definition)$", "What it is"), (r"^(assessment|clinical manifestations|manifestations).*", "Symptoms and examination"),
+    (r"^(medical )?interventions?$", "Treatment"), (r"^(medication|pharmacolog\w*) (therapy|treatment|management).*", "Treatment with medicines"),
+    (r"^surgical interventions?.*", "Treatment with surgery"), (r"^lifestyle modifications?$", "Treatment and lifestyle"),
+    (r"^health teaching.*", "Living with it and prevention"), (r"^diagnostic testing.*|^laboratory (and|studies|tests).*", "Tests"))]
+
+
+# titles that say nothing about a health topic, or are about running a ward
+NOT_A_TOPIC = re.compile(r"^(risk factors.*|cultural factors|socioeconomic factors.*|.*\bassessments?( of.*)?|health history|physical exam.*|"
+                         r"life ?span.*|interventions?|overview|physiology|anatomy|diagnostic test.*|(common )?laborator.*|common .*tests|"
+                         r".* introduction|introduction.*|common .* disorders|.*social determinants.*|transportation|"
+                         r"general .*|basic concepts|.*\b(leadership|conflict|feedback|prioriti[sz]\w*|time management|team|license|role|"
+                         r"learners|career|legal|ethic\w*|accountab\w*|quality improvement|evidence-based|informatics|scope of|"
+                         r"communicat\w*|report\w*|shift|rights of|calculat\w*|equipment|legislation|regulation|errors?|safety goals)\b.*|"
+                         r".*\b(operative|nursing) care|chapter \d+.*|spotlight.*|pathophysiology|implementation.*|diagnosis \(.*|.*\((recognize|analyze|take action|evaluate).*|"
+                         r"learning theor\w*|.*\b(remix|h5p|licensure|bill of rights|reposition\w*|transfer|ambulating|lowering|assisting|client handling|never events|sentinel|near misses|braden|culture of safety|early mobility|restraints|planning \(|nurse roles|in nurses|law|reasoning|clinical judgment|history and foundation|psychiatric-mental health nursing|boundaries|community health nursing)\b.*|health teaching|.*teaching.*|health literacy|standards? .*)$", re.I)
+COLLECTION = re.compile(r"^(diseases,? (and|disorders)|review of|other |common |general |types of )|concepts|disorders$|diseases$|conditions$|infections$|"
+                        r"medications$|drugs$|agents$", re.I)  # every part of such a section is a topic of its own
+
+
+def _xml_text(node):
+    """Paragraphs and lists of one section, without its sub-sections, tables, figures and reference numbers."""
+    out = []
+
+    def inline(n):
+        s = n.text or ""
+        for c in n:
+            if c.tag not in ("xref", "sup", "fig", "graphic", "inline-graphic", "table-wrap", "label", "list", "boxed-text"):
+                s += inline(c)
+            s += c.tail or ""
+        return re.sub(r"\[\s*(,\s*)*\]", "", s)
+
+    for c in node:
+        if c.tag == "p":
+            out.append(inline(c))
+            for lst in c.iter("list"):
+                out += _items(lst, inline)
+        elif c.tag == "list":
+            out += _items(c, inline)
+    return "\n".join(" ".join(x.split()) for x in out if x.strip())
+
+
+def _items(lst, inline):
+    return ["- " + " ".join(" ".join(inline(p) for p in item.findall("p")).split()) for item in lst.findall("list-item")]
+
+
+def read_bookshelf(folder, skip=None):
+    """Topics of an NCBI Bookshelf book: [(title, [(heading, text)])]. Every second-level section is one topic."""
+    import xml.etree.ElementTree as ET  # the files come from the US National Library of Medicine
+    topics = []
+    for f in sorted(Path(folder).glob("*.nxml")):
+        body = ET.parse(f).getroot().find(".//body")
+        tops = []
+        for sec in body.findall("sec") if body is not None else []:
+            own = sec.findall("sec") if COLLECTION.search(_title(sec)) else []
+            tops += own or [sec]
+        for top in tops:
+            title = _title(top)
+            if not title or SKIP.match(title) or STAFF_SECTION.search(title) or NOT_A_TOPIC.match(title) or (skip and skip.search(title)):
+                continue
+            parts = []
+
+            def walk(sec, heading):
+                parts.append((heading, _xml_text(sec)))
+                for s in sec.findall("sec"):
+                    h = _title(s)
+                    if h and not SKIP.match(h) and not STAFF_SECTION.search(h) and not STAFF.search(h) and not re.match("nursing", h, re.I):
+                        walk(s, next((r for p, r in RENAME if p.match(h)), h))
+            walk(top, "What it is")
+            topics.append((title, parts))
+    return topics
+
+
+def _title(sec):
+    t = sec.find("title")
+    return re.sub(r"\[[\d,\s]*\]", "", " ".join("".join(t.itertext()).split())).strip(" `:") if t is not None else ""
+
+
+def build_topics(topics, title, url, licence="", version=""):
+    """Book data in which a topic keeps its sections (disease: what it is, causes, tests, treatment ...)."""
+    out, seen = [], {}
+    slug = slugify(title)[:30]
+    for name, parts in topics:
+        content, heads = [], {}
+        for heading, text in parts:
+            lines = []
+            for line in clean(text).split("\n"):
+                kept = " ".join(s for s in re.split(r"(?<=[.!?]) (?=[A-Z])", line) if not STAFF.search(s))
+                if len(kept) > 3 and not (line.startswith("- ") and not kept.startswith("- ")):
+                    lines.append(kept)
+            lines = [re.sub(r"\b([Cc])lient(s?)\b", lambda m: ("P" if m[1] == "C" else "p") + "atient" + m[2], l) for l in lines]
+            text = "\n".join(l for i, l in enumerate(lines)  # a list without its items, or items without a list
+                             if not (l.endswith(":") and (i + 1 == len(lines) or not lines[i + 1].startswith("- "))))
+            if len(text) >= 80:
+                heads.setdefault(heading, []).append(text)
+        for heading, texts in heads.items():
+            content.append([heading, "\n".join(texts)])
+        if sum(len(t) for _, t in content) < MIN_SECTION:
+            continue
+        name = name.title() if name.isupper() else name
+        base = f"book-{slug}-{slugify(name)[:50]}"
+        seen[base] = seen.get(base, 0) + 1
+        out.append({"id": base if seen[base] == 1 else f"{base}-{seen[base]}", "title": name[:150], "parts": content, "url": url})
+    return {"title": title, "url": url, "licence": licence, "version": version, "sections": out}
+
+
 # ------------------------------------------------------------------ cleaning: sections -> documents
 def clean(text):
     text = html.unescape(text).replace("\u00ad", "")
@@ -209,10 +324,11 @@ def load(directory=DIR):
     for f in sorted(Path(directory).glob("*.json.gz")):
         b = json.loads(gzip.decompress(f.read_bytes()))
         for s in b["sections"]:
-            parts = _parts(s["text"])
-            content = "\n".join(f"## {s['title']}\n{p}" for p in parts)
+            topic = "parts" in s
+            parts = [(h, p) for h, t in s["parts"] for p in _parts(t)] if topic else [(s["title"], p) for p in _parts(s["text"])]
+            content = "\n".join(f"## {h}\n{p}" for h, p in parts)
             docs.append({"id": s["id"], "title": s["title"], "keywords": s.get("aliases", ""), "content": content, "category": "book",
-                         "kind": "book", "source_name": b["title"], "source_url": s["url"], "emergency": False,
+                         "kind": "textbook" if topic else "book", "source_name": b["title"], "source_url": s["url"], "emergency": False,
                          "source_version": b["version"]})
     return docs
 

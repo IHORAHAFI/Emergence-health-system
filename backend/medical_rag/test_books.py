@@ -65,9 +65,9 @@ class StaysOnTopicTests(TestCase):
 
     def test_how_the_body_works_is_answered_from_the_book(self):
         for q, want in (("how do kidneys work", "Kidneys"), ("what does the liver do", "Liver"), ("how does the heart work", "Heart"),
-                        ("how does the brain work", "The Central Nervous System"), ("how does digestion work", "Digestive System")):
+                        ("how does the brain work", ("The Central Nervous System", "Brain")), ("how does digestion work", "Digestive System")):
             title, a = self.first(q)
-            self.assertEqual(title, want, q)
+            self.assertIn(title, (want,) if isinstance(want, str) else want, q)
             self.assertNotIn("Previous", a["answer"])
 
     def test_illness_questions_still_open_patient_pages(self):
@@ -92,3 +92,24 @@ class SourcesAreNotShownTests(TestCase):
         html = self.client.get("/assistant/").content.decode()
         self.assertNotIn("d.sources", html)
         self.assertNotIn("<b>Sources</b>", html)
+
+
+class OpenTextbookTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        ingest()
+
+    def test_textbooks_are_loaded_without_staff_text_or_doses(self):
+        docs = KnowledgeDocument.objects.filter(origin="book", kind="textbook")
+        self.assertGreater(docs.count(), 900)
+        self.assertFalse([d.slug for d in docs if books.DOSE.search(d.content) or books.STAFF.search(d.content)][:5])
+
+    def test_new_topics_from_the_textbooks(self):
+        for q, want in (("what is febrile seizure", "Febrile Seizures"), ("my baby has yellow skin", "Jaundice"),
+                        ("what is croup", "Croup"), ("what are beta blockers", "Beta-Blockers")):
+            titles = [s["title"] for s in retriever.answer(q, use_llm=False)["sources"]]
+            self.assertTrue(any(want in t for t in titles), (q, titles))
+
+    def test_one_book_page_per_answer(self):
+        kinds = [s["doc_id"].startswith("book-") for s in retriever.answer("what is tuberculosis", use_llm=False)["sources"]]
+        self.assertLessEqual(sum(kinds), 1)

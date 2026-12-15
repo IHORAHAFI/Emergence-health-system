@@ -72,6 +72,16 @@ Included: *Anatomy & Physiology*, SEER Training Modules, US National Cancer Inst
 https://training.seer.cancer.gov/anatomy/). Sources are no longer shown under answers; the credit is in the side panel
 and every document keeps its source in Django admin.
 
+Open textbooks added 15 December 2026 (NCBI Bookshelf open-access files, licence CC BY 4.0, Open RN project,
+Chippewa Valley Technical College): Health Alterations (168 topics), Nursing Health Promotion (305: pregnancy, newborns,
+children), Nursing Fundamentals 2e (92), Mental Health and Community Concepts 2e (109), Nursing Pharmacology 2e (129),
+Medical Terminology 2e (210). Adapted for patients: nursing-process headings, staff instructions, procedures,
+exercises, references and every sentence with a medicine amount are removed, "client" is written "patient".
+Not taken: Nursing Skills and Nursing Assistant (procedures for staff), the WHO guidelines (written for policy makers),
+and textbooks whose licence does not allow reuse. Rebuild a book from the NCBI file: `books.read_bookshelf(folder)` +
+`books.build_topics(...)` + `books.write(...)`. Server memory with all books: about 205 MB; answer time about 0.2 s.
+On 40 new questions about these topics, 35 opened the right topic at the first try (developer's judgement).
+
 Staying on topic: pages covering all parts of a question rank higher, weak matches give "not found", and spelling
 correction keeps the first letter ("election" used to become "section"). On 44 new questions about 36 opened the right
 page at the first try (judged by the developer, not a clinician); the misses were then fixed.

@@ -98,6 +98,8 @@ LAY_TERMS = {
     "acid": "acid reflux heartburn", "piles": "hemorrhoids", "gas": "gas flatulence", "bloated": "gas bloating",
     "not hungry": "loss of appetite", "food poisoning": "foodborne illness", "yellow eyes": "jaundice",
     "yellow skin": "jaundice",
+    "baby has yellow": "newborn jaundice hyperbilirubinemia", "baby is yellow": "newborn jaundice hyperbilirubinemia", "newborn is yellow": "newborn jaundice hyperbilirubinemia",
+    "eating disorder": "eating disorders anorexia bulimia binge", "eating disorders": "eating disorders anorexia bulimia binge",
     # urine, sexual and women's health
     "pee": "urine urination", "peeing": "urine urination", "wee": "urine", "urinating": "urine urination",
     "burns when i pee": "urinary tract infection", "burning urine": "urinary tract infection",
@@ -202,6 +204,7 @@ LAY_TERMS = {
 
 # Questions whose own words point to the wrong page ("why do I feel cold" is not about the common cold).
 REPHRASE = [(re.compile(p, re.I), r) for p, r in (
+    (r".*\b(sleep|rest) (better|well|more)\b.*|.*\bgood (night|sleep)\b.*", "healthy sleep how to sleep better"),
     (r".*\bwhy\b.*\bneed\b.*\bsleep.*", "healthy sleep why is sleep important"),
     (r".*\b(losing|lose|lost) weight (without|for no reason).*", "body weight unexplained weight loss"),
     (r".*\b(how (much|many hours)|hours)\b.*\bsleep.*", "healthy sleep how much sleep do I need"),

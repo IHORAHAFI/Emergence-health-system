@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}My profile{% endblock %}
 {% block page_title %}My profile{% endblock %}
+{% block page_icon %}bi-person{% endblock %}{% block page_subtitle %}Your personal and medical details. Only shared with the people handling your emergency.{% endblock %}
 {% block content %}
-<h2 class="h3">My profile</h2>
 <form method="post" class="row g-3">{% csrf_token %}
   <div class="col-lg-5"><div class="card p-3"><h2 class="h5">Account</h2>
     {% with form=uform %}{% include "portal/_form.html" %}{% endwith %}

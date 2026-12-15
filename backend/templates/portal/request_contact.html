@@ -2,27 +2,76 @@
 {% load i18n %}
 {% block title %}{% translate "Talk to a health professional" %}{% endblock %}
 {% block page_title %}{% translate "Talk to a health professional" %}{% endblock %}
+{% block page_icon %}bi-headset{% endblock %}{% block page_subtitle %}{% translate "Ask a question that is not an emergency. A doctor or nurse contacts you." %}{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-lg-7">
-    <div class="alert alert-danger small"><b>{% translate "In an emergency" %}</b> {% translate "do not use this page" %} - <a class="alert-link" href="{% url 'request_emergency' %}">{% translate "request emergency help" %}</a> {% translate "or call" %} {{ hotline }}.</div>
+<style>
+  .tc-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:640px){.tc-steps{grid-template-columns:1fr}}
+  .tc-step{background:#fff;border:1px solid #e5edf7;border-radius:14px;padding:14px;display:flex;gap:12px;align-items:flex-start}
+  .tc-step .n{width:34px;height:34px;border-radius:50%;background:#dbe8fb;color:#1d4ed8;font-weight:800;display:grid;place-items:center;flex:none}
+  .tc-step b{display:block;color:#0b2a5b}.tc-step small{color:#475569}
+  .tc-chip{border:1px solid #cfe0f7;background:#f3f8ff;color:#1d4ed8;border-radius:999px;padding:5px 12px;font-size:.88rem}
+  .tc-chip:hover,.tc-chip:focus-visible{background:#dbe8fb}
+  .tc-track{list-style:none;padding:0;margin:0}
+  .tc-track li{display:flex;gap:12px;padding:8px 0;color:#94a3b8}
+  .tc-track li i{font-size:1.3rem}.tc-track li.done{color:#166534}.tc-track li.now{color:#1d4ed8;font-weight:700}
+</style>
+<div class="row justify-content-center g-3">
+  <div class="col-xl-8">
+    <div class="p-warn small mb-3"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      <b>{% translate "Is it an emergency?" %}</b> {% translate "Do not use this page." %}
+      <a href="{% url 'request_emergency' %}">{% translate "Get emergency help" %}</a> {% translate "or call" %} <b>{{ hotline }}</b>.</div>
+
     {% if open_req %}
-    <div class="card p-3">
-      <h2 class="h5"><i class="bi bi-headset text-primary"></i> {% translate "Your request is open" %}</h2>
-      <p class="mb-1">{{ open_req.reason }}</p>
-      <p class="small text-muted mb-2">{% translate "Sent" %} {{ open_req.created_at|date:"d M H:i" }} · {{ open_req.get_status_display }}{% if open_req.accepted_by %} · {% translate "handled by" %} {{ open_req.accepted_by.get_full_name|default:open_req.accepted_by.username }}{% endif %}</p>
-      {% if open_req.ai_response.patient_message %}<div class="small border rounded p-2" style="white-space:pre-line"><b>{% translate "From your assistant (automatic, not a doctor):" %}</b>
+    <div class="card p-3 p-md-4">
+      <h2 class="h5 mb-1"><i class="bi bi-headset text-primary" aria-hidden="true"></i> {% translate "Your request is open" %}</h2>
+      <p class="small text-muted">{% translate "Sent" %} {{ open_req.created_at|date:"d M Y, H:i" }}</p>
+      <blockquote class="border-start border-3 ps-3 mb-3">{{ open_req.reason }}</blockquote>
+      <h3 class="h6">{% translate "What is happening now" %}</h3>
+      <ol class="tc-track mb-3">
+        <li class="done"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><div>{% translate "Request sent" %}</div></li>
+        <li class="{% if open_req.accepted_by %}done{% else %}now{% endif %}"><i class="bi {% if open_req.accepted_by %}bi-check-circle-fill{% else %}bi-hourglass-split{% endif %}" aria-hidden="true"></i>
+          <div>{% if open_req.accepted_by %}{% translate "Received by" %} {{ open_req.accepted_by.get_full_name|default:open_req.accepted_by.username }}{% else %}{% translate "Waiting for an operator to take your request" %}{% endif %}</div></li>
+        <li class="{% if open_req.accepted_by %}now{% endif %}"><i class="bi bi-telephone" aria-hidden="true"></i>
+          <div>{% translate "A health professional contacts you" %}{% if user.phone %} {% translate "on" %} <b>{{ user.phone }}</b>{% endif %} {% translate "or in Messages" %}</div></li>
+      </ol>
+      {% if open_req.ai_response.patient_message %}
+      <div class="small border rounded p-3 mb-3" style="white-space:pre-line;background:#f8fafc"><b><i class="bi bi-robot" aria-hidden="true"></i> {% translate "General information while you wait (automatic, not from a doctor):" %}</b>
 {{ open_req.ai_response.patient_message }}</div>{% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="{% url 'notifications' %}"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {% translate "Open my messages" %}</a>
+        <a class="btn btn-light" href="{% url 'assistant' %}"><i class="bi bi-chat-square-heart" aria-hidden="true"></i> {% translate "Ask the health assistant meanwhile" %}</a>
+      </div>
     </div>
     {% else %}
-    <form method="post" class="card p-3">{% csrf_token %}
-      <h2 class="h5"><i class="bi bi-headset text-primary"></i> {% translate "What do you need help with?" %}</h2>
-      <label for="reason" class="visually-hidden">{% translate "Reason" %}</label>
-      <textarea id="reason" name="reason" class="form-control mb-3" rows="4" maxlength="500" required placeholder="{% translate 'e.g. I want advice about my blood pressure medicine' %}"></textarea>
-      <button class="btn btn-primary btn-lg w-100"><i class="bi bi-send"></i> {% translate "Ask for a health professional" %}</button>
-      <p class="small text-muted mt-2 mb-0">{% translate "An operator is alerted at once. If nobody can answer within a few minutes, the AI assistant sends you general information while a person follows up." %}</p>
+    <h2 class="h6 text-uppercase text-muted mb-2">{% translate "How it works" %}</h2>
+    <div class="tc-steps mb-3">
+      <div class="tc-step"><span class="n">1</span><div><b>{% translate "Write your question" %}</b><small>{% translate "A few words are enough." %}</small></div></div>
+      <div class="tc-step"><span class="n">2</span><div><b>{% translate "An operator is alerted" %}</b><small>{% translate "Right away, day and night." %}</small></div></div>
+      <div class="tc-step"><span class="n">3</span><div><b>{% translate "A professional contacts you" %}</b><small>{% if user.phone %}{% translate "By phone on" %} {{ user.phone }} {% translate "or in Messages." %}{% else %}{% translate "In Messages." %} <a href="{% url 'profile' %}">{% translate "Add your phone number" %}</a>{% endif %}</small></div></div>
+    </div>
+    <form method="post" class="card p-3 p-md-4">{% csrf_token %}
+      <label for="reason" class="h5 mb-2"><i class="bi bi-pencil-square text-primary" aria-hidden="true"></i> {% translate "What do you need help with?" %}</label>
+      <div class="d-flex flex-wrap gap-2 mb-2" aria-label="{% translate 'Examples' %}">
+        {% for t in topics %}<button type="button" class="tc-chip" data-text="{{ t }}">{{ t }}</button>{% endfor %}
+      </div>
+      <textarea id="reason" name="reason" class="form-control mb-1" rows="4" maxlength="500" required aria-describedby="reason-help reason-count"
+                placeholder="{% translate 'e.g. I want advice about my blood pressure medicine' %}"></textarea>
+      <div class="d-flex justify-content-between small text-muted mb-3"><span id="reason-help">{% translate "Choose an example or write in your own words." %}</span><span id="reason-count">0 / 500</span></div>
+      <button class="btn btn-primary btn-lg w-100"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send to a health professional" %}</button>
+      <p class="small text-muted mt-2 mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> {% translate "If nobody can answer within a few minutes, the health assistant sends you general information while a person follows up." %}</p>
     </form>
     {% endif %}
   </div>
 </div>
+<script>
+(() => {
+  const box = document.getElementById("reason"); if (!box) return;
+  const count = document.getElementById("reason-count");
+  const show = () => count.textContent = box.value.length + " / 500";
+  box.addEventListener("input", show);
+  document.querySelectorAll(".tc-chip").forEach(b => b.addEventListener("click", () => {
+    box.value = b.dataset.text + ": "; box.focus(); show();
+  }));
+})();
+</script>
 {% endblock %}

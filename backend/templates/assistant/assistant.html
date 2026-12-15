@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}AI medical assistant{% endblock %}
 {% block page_title %}AI medical assistant{% endblock %}
+{% block page_icon %}bi-chat-square-heart{% endblock %}{% block page_subtitle %}Ask about symptoms, diseases, medicines or healthy living. Information only - not a diagnosis.{% endblock %}
 {% block content %}
 <style>
   .chat-box{min-height:320px;max-height:62vh;overflow-y:auto;display:flex;flex-direction:column;gap:.6rem;padding:.25rem}
@@ -68,7 +69,7 @@
       <p class="small text-muted mt-2 mb-0">Only you can see these. They are deleted automatically after {{ history_days }} days.</p>
     </div>
     {% endif %}
-    <div class="card p-3 mb-3"><h2 class="h6"><i class="bi bi-info-circle text-primary"></i> Medical disclaimer</h2><p class="small mb-0">{{ disclaimer }} Some of this information has not yet been checked by a clinician here. The assistant's knowledge comes from WHO, RBC, CDC, NHS, MedlinePlus (US National Library of Medicine) and the US National Cancer Institute.</p></div>
+    <div class="card p-3 mb-3"><h2 class="h6"><i class="bi bi-info-circle text-primary"></i> Medical disclaimer</h2><p class="small mb-0">{{ disclaimer }} Some of this information has not yet been checked by a clinician here. The assistant's knowledge comes from WHO, RBC, CDC, NHS, MedlinePlus (US National Library of Medicine), the US National Cancer Institute and the Open RN textbooks (Chippewa Valley Technical College, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; shortened and adapted for patients).</p></div>
     <div class="card p-3"><h2 class="h6"><i class="bi bi-journal-medical text-primary"></i> Medical information</h2><p class="small mb-2">Browse diseases and conditions by category.</p><a class="btn btn-outline-primary btn-sm" href="{% url 'disease_list' %}">Open library</a></div>
   </div>
 </div>
