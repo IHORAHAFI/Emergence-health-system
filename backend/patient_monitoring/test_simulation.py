@@ -291,3 +291,31 @@ class ThresholdAlertTests(SimBase):
     def test_patient_cannot_see_alerts_page(self):
         self.client.login(username="patient1", password="patient123")
         self.assertEqual(self.client.get(reverse("vitals_alerts")).status_code, 403)
+
+
+class PlannedScenarioTests(SimBase):
+    """Test plan (docs/IOT_DEMO_AND_TEST_PLAN.md) scenarios 3 and 5."""
+    def run_scenario(self, name, minutes):
+        s = self.session(name)
+        simulation.control(s, "start")
+        return self.advance(s, minutes)
+
+    def test_3_elevated_heart_rate(self):
+        s = self.session("tachycardia")
+        hr = [simulation.true_values(s, step)["heart_rate_bpm"] for step in range(0, 14)]
+        self.assertTrue(all(a <= b for a, b in zip(hr, hr[1:])), hr)  # climbs gradually
+        self.assertGreaterEqual(hr[12], 138)  # ~140 bpm about 10 minutes after the start at minute 2
+        s = self.run_scenario("tachycardia", 14)
+        from .models import EmergencyAlert
+        self.assertTrue(EmergencyAlert.objects.filter(emergency=s.emergency, parameter__icontains="heart").exists())
+
+    def test_5_abnormal_blood_pressure(self):
+        s = self.session("abnormal_bp")
+        last = simulation.true_values(s, 20)
+        self.assertGreaterEqual(last["systolic_mmhg"], 185)
+        self.assertGreaterEqual(last["diastolic_mmhg"], 121)
+        s = self.run_scenario("abnormal_bp", 25)
+        from .models import EmergencyAlert
+        params = set(EmergencyAlert.objects.filter(emergency=s.emergency).values_list("parameter", flat=True))
+        self.assertTrue(any("systolic" in p for p in params), params)
+        self.assertTrue(any("diastolic" in p for p in params), params)

@@ -260,6 +260,9 @@ def expand(question):
     return lay_expand(question) + (" " + " ".join(extra) if extra else "")
 
 
+# paperwork that only shares words with health pages ("driving" -> impaired driving)
+_NOT_HEALTH = re.compile(r"\b(driv(ing|er'?s?) licen[cs]e|passport|visa|national id|birth certificate|exam registration|"
+                         r"school fees|bank account|tax(es)?)\b", re.I)
 _ABOUT_APP = re.compile(r"\b(app|application|website|site|page|button|account|log ?in|password|profile|request\w*|book\w*|appointments?|"
                         r"results?|ambulance|hospitals?|emergency|call|contact|send|location|history|record\w*|vital\w*|readings?|"
                         r"notifications?|upload|download|system|assistant|you|tests?|doctor|nurse|share|watch|device|sensor|"
@@ -583,7 +586,7 @@ def answer(question, history=None, vitals_text="", hotline="912", use_llm=True, 
         search_q = wording.rephrase(idx.spelling.fix(search_q))
         named = idx.name_score(lay_expand(search_q)) >= 0.7
         medical = profile["medical"] or named or bool(wording.phrases(search_q)[0])
-        off_topic = (intent["intent"] == "out_of_scope" and not profile["medical"] and idx.name_score(search_q) < 0.75
+        off_topic = (_NOT_HEALTH.search(question) and not profile["medical"]) or (intent["intent"] == "out_of_scope" and not profile["medical"] and idx.name_score(search_q) < 0.75
                      and (intent["confidence"] >= 0.75 or not wording.phrases(search_q)[0]))
         if profile["emergency"]:
             docs = _emergency_documents(question, flags)
