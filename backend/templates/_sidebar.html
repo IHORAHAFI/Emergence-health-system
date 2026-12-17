@@ -6,15 +6,7 @@
   {% if r == 'patient' %}
     {% url 'request_emergency' as u %}{% translate "Get emergency help" as t %}{% include "_navlink.html" with href=u icon="bi-exclamation-octagon-fill" label=t names="|request_emergency|" current=n cls="sos" %}
     {% url 'patient_home' as u %}{% translate "My dashboard" as t %}{% include "_navlink.html" with href=u icon="bi-house-door" label=t names="|patient_home|" current=n %}
-    {% url 'patient_tests' as u %}{% translate "My tests and results" as t %}{% include "_navlink.html" with href=u icon="bi-clipboard2-pulse" label=t names="|patient_tests|patient_test_detail|patient_sim_devices|" current=n %}
-    {% url 'request_contact' as u %}{% translate "Talk to a professional" as t %}{% include "_navlink.html" with href=u icon="bi-headset" label=t names="|request_contact|" current=n %}
-    {% url 'hospitals' as u %}{% translate "Hospitals near me" as t %}{% include "_navlink.html" with href=u icon="bi-hospital" label=t names="|hospitals|" current=n %}
-    <div class="nav-section" role="presentation">{% translate "Health information" %}</div>
-    {% url 'disease_list' as u %}{% translate "Diseases and conditions" as t %}{% include "_navlink.html" with href=u icon="bi-journal-medical" label=t names="|disease_list|disease_detail|" current=n %}
-    {% url 'assistant' as u %}{% translate "Ask a health question" as t %}{% include "_navlink.html" with href=u icon="bi-chat-square-heart" label=t names="|assistant|" current=n %}
-    <div class="nav-section" role="presentation">{% translate "My account" %}</div>
-    {% url 'notifications' as u %}{% translate "Messages" as t %}{% include "_navlink.html" with href=u icon="bi-chat-left-text" label=t names="|notifications|" current=n badge=unread_count %}
-    {% url 'profile' as u %}{% translate "My profile" as t %}{% include "_navlink.html" with href=u icon="bi-person" label=t names="|profile|password_change|" current=n %}
+    {# everything else is reached from the service cards on the patient dashboard #}
   {% elif r == 'paramedic' %}
     {% url 'paramedic_home' as u %}{% translate "My ambulance" as t %}{% include "_navlink.html" with href=u icon="bi-truck-front" label=t names="|paramedic_home|" current=n %}
     {% url 'hospitals' as u %}{% translate "Hospitals" as t %}{% include "_navlink.html" with href=u icon="bi-hospital" label=t names="|hospitals|" current=n %}
