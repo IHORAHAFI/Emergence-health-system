@@ -65,6 +65,7 @@ const Sensor SENSORS[] = {                          // plausible ranges: same as
 
 char bootId[9];
 unsigned long seq = 0, lastSample = 0;
+bool helloSent = false;                             // hello reached the batch (needs the clock)
 String line, batch;                                 // batch is used only in Wi-Fi mode
 char cmdBuf[40];
 uint8_t cmdLen = 0;
@@ -114,6 +115,9 @@ void sendReading(const Sensor &s, Status st, float v) {
 }
 
 void sample() {
+#if WIFI_DIRECT
+  if (!helloSent && time(nullptr) > 1700000000) { sendHello(); helloSent = true; }  // server must learn the 2-min interval
+#endif
   float values[3] = {readTemperature(), knob(PIN_HR, 40, 180), knob(PIN_SPO2, 80, 100)};
   bool finger = fingerOn();
   for (int i = 0; i < 3; i++) {
@@ -185,8 +189,12 @@ void setup() {
   WiFi.begin("Wokwi-GUEST", "", 6);
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) delay(250);
   configTime(0, 0, "pool.ntp.org");
+  for (int i = 0; i < 80 && time(nullptr) < 1700000000; i++) delay(250);   // wait up to 20 s for the clock
 #endif
   sendHello();
+#if WIFI_DIRECT
+  helloSent = time(nullptr) > 1700000000;           // otherwise sample() sends it once the clock is set
+#endif
   lastSample = millis() - sampleIntervalMs + 10000;   // first set 10 s after boot (Wi-Fi + clock ready), then every interval
 }
 
