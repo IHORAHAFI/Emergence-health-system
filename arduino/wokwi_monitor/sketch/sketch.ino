@@ -46,7 +46,7 @@ unsigned long sampleIntervalMs = 5000;
 #include <HTTPClient.h>
 #include <time.h>
 const char BACKEND_URL[] = "https://ai-medical-emergency.onrender.com/api/iot/ingest/";
-const char BRIDGE_TOKEN[] = "";                     // paste your token here, privately
+const char BRIDGE_TOKEN[] = "";                    // paste your token here, privately
 #endif
 
 // ------------------------------------------------------------------ pins and conversions
@@ -128,7 +128,12 @@ void sample() {
 
 #if WIFI_DIRECT
 void postBatch() {
-  if (!batch.length() || WiFi.status() != WL_CONNECTED || !strlen(BRIDGE_TOKEN)) return;
+  // say why nothing is sent, instead of staying silent
+  const char *why = !strlen(BRIDGE_TOKEN) ? "BRIDGE_TOKEN is empty - paste your token"
+                  : WiFi.status() != WL_CONNECTED ? "Wi-Fi not connected"
+                  : time(nullptr) < 1700000000 ? "waiting for the internet clock (NTP)"
+                  : !batch.length() ? "no readings to send" : nullptr;
+  if (why) { Serial.printf("NOT SENT: %s\n", why); return; }
   WiFiClientSecure tls;
   tls.setInsecure();                                // demo only: Wokwi has no certificate store
   HTTPClient http;
@@ -137,6 +142,12 @@ void postBatch() {
   http.addHeader("X-Bridge-Token", BRIDGE_TOKEN);
   int code = http.POST("{\"port\":\"wokwi-wifi\",\"messages\":[" + batch + "]}");
   Serial.printf("{\"type\":\"post\",\"http\":%d}\n", code);
+  // HTTP 200 only means the batch arrived: each message has its own result ("saved" or "rejected" + reason)
+  String reply = http.getString();
+  if (reply.indexOf("\"rejected\"") >= 0) {          // show why, in plain text (not a JSON line)
+    Serial.print("SERVER REFUSED SOME READINGS: ");
+    Serial.println(reply.substring(0, 600));
+  }
   if (code > 0 && code < 500) batch = "";           // keep the batch and retry after a network error
   http.end();
 }
