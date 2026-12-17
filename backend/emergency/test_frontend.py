@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 """Tests for the redesigned frontend: navigation by role, new management pages,
 medical information review workflow and the extended emergency form."""
 from django.urls import reverse
@@ -263,7 +264,19 @@ class DesignV2Tests(Base):
         self.assertEqual(r["Content-Type"], "application/javascript")
         self.assertIn("never stored", r.content.decode())  # privacy rule documented in the worker
         self.assertContains(self.client.get(reverse("offline")), "tel:")
+        self.client.logout()                          # the landing page is for visitors only
         self.assertRegex(self.client.get(reverse("landing")).content.decode(), r"manifest(\.[0-9a-f]+)?\.webmanifest")
+
+    def test_landing_only_before_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("landing")).status_code, 200)
+        User = get_user_model()
+        for role, target in [("patient", "patient_home"), ("paramedic", "paramedic_home"), ("operator", "dashboard")]:
+            u = User.objects.create_user(f"landing_{role}", password="x-Test-123", role=role)
+            self.client.force_login(u)
+            r = self.client.get(reverse("landing"), follow=True)
+            self.assertEqual(r.redirect_chain[-1][0], reverse(target), role)
+            self.client.logout()
 
     def test_staff_get_dark_theme_patients_light(self):
         self.login("operator", "operator123")

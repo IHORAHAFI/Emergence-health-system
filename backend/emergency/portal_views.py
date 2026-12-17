@@ -32,6 +32,8 @@ def role_required(*roles):
 
 
 def landing(request):
+    if request.user.is_authenticated:                 # the public landing page is only for visitors
+        return redirect("home")                       # home sends each role to its own dashboard
     return render(request, "portal/landing.html", {
         "hospital_count": Hospital.objects.filter(is_active=True).count(),
         "ambulance_free": Ambulance.objects.filter(status="available").count(),
