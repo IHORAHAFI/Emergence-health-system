@@ -80,13 +80,15 @@ def usb_dict(dev, now):
         latest.setdefault(r.sensor_type, {"label": r.get_sensor_type_display(), "value": str(r.value), "unit": r.unit,
                                           "at": r.measured_at.isoformat()})
     errors = [k for k, v in (dev.sensor_state or {}).items() if v in ("SENSOR_ERROR", "INVALID")]
+    wifi = "wifi" in (dev.port or "").lower()       # board posts over Wi-Fi itself (e.g. Wokwi ESP32), no cable/bridge
     if base["online"]:
         state, label = "receiving", "Receiving data"
     elif dev.last_seen:
-        state, label = "idle", "Not sending now (board unplugged or bridge stopped)"
+        state, label = "idle", ("Not sending now (simulation stopped or offline)" if wifi
+                                else "Not sending now (board unplugged or bridge stopped)")
     else:
         state, label = "waiting", "Paired - waiting for data from the bridge"
-    return {"id": dev.pk, "kind": "usb", "type": "USB sensor board", "name": dev.name or dev.device_id,
+    return {"id": dev.pk, "kind": "usb", "type": "Wi-Fi sensor board" if wifi else "USB sensor board", "name": dev.name or dev.device_id,
             "identifier": dev.device_id, "connected": True, "state": state, "state_display": label,
             "simulated": dev.mode == IoTDevice.Mode.SIMULATED, "readings_sent": dev.readings.count(),
             "latest": {"values": list(latest.values()), "at": max(v["at"] for v in latest.values()),

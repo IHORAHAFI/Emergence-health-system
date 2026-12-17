@@ -34,7 +34,7 @@
 #include <math.h>
 
 // ------------------------------------------------------------------ configuration
-#define WIFI_DIRECT 0                               // 0 = serial (option A), 1 = Wi-Fi post (option B)
+#define WIFI_DIRECT 1                               // 0 = serial (option A), 1 = Wi-Fi post (option B)
 const char DEVICE_ID[] = "WOKWI_ESP32_01";          // register in Django admin as mode SIMULATED, approve it
 const char FW_VERSION[] = "1.0.0";
 const char MODE[] = "SIMULATED";                    // Wokwi is a simulator: never REAL
