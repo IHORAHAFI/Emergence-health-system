@@ -225,3 +225,30 @@ def as_text(a):
         parts.append("A health worker may do: " + " ".join(a["health_worker"]))
     parts += [a["follow_up"], a["note"]] if a["note"] else [a["follow_up"]]
     return " ".join(parts)
+
+
+def for_reading(reading):
+    """Recommendation for ONE set of measured values (used for a patient's vital-sign alert).
+    Same rules as analyze(): reference ranges per value, NEWS2, most serious level wins."""
+    units = {"temperature_c": " °C", "heart_rate_bpm": " bpm", "spo2_pct": " %", "respiratory_rate": " /min"}
+    summary = {}
+    for f in ("temperature_c", "heart_rate_bpm", "spo2_pct", "respiratory_rate"):
+        v = getattr(reading, f)
+        if v is not None:
+            summary[f] = {"label": result_label(f), "value": v, "display": f"{v}{units[f]}"}
+    if reading.systolic_mmhg is not None and reading.diastolic_mmhg is not None:
+        bp = f"{reading.systolic_mmhg}/{reading.diastolic_mmhg}"
+        summary["blood_pressure"] = {"label": "Blood pressure", "value": bp, "display": f"{bp} mmHg"}
+    values = ra.for_summary(summary)
+    if not values["items"]:
+        return {"level": None, "items": []}
+    num = lambda f: float(getattr(reading, f)) if getattr(reading, f) is not None else None
+    news = clinical.assess({f: num(f) for f in ("temperature_c", "heart_rate_bpm", "spo2_pct", "systolic_mmhg",
+                                                "respiratory_rate")})
+    level = _worst(values["level"], {"high": URGENT, "medium": SEE, "low_medium": SEE}.get(news.get("risk"), NORMAL))
+    prof = _profile(reading.patient)
+    return {"level": level, "title": ra.LEVEL_TITLE[level], "items": values["items"],
+            "news2": {"score": news.get("score"), "partial": news.get("partial"), "risk_label": news.get("risk_label")},
+            "follow_up": FOLLOW_UP[level], "simulated": reading.is_simulated,
+            "note": ("These limits are for adults; children have other normal values - ask a health worker."
+                     if prof["age"] is not None and prof["age"] < 16 else "")}

@@ -448,6 +448,14 @@ class EmergencyAlert(models.Model):
                                         related_name="+")
     acknowledged_at = models.DateTimeField(null=True, blank=True)
 
+    PARAMETER_LABELS = {"temperature_c": "Body temperature", "heart_rate_bpm": "Heart rate", "spo2_pct": "Oxygen level (SpO2)",
+                        "systolic_mmhg": "Blood pressure (upper)", "diastolic_mmhg": "Blood pressure (lower)",
+                        "respiratory_rate": "Breathing rate"}
+
+    @property
+    def parameter_label(self):
+        return self.PARAMETER_LABELS.get(self.parameter, self.parameter.replace("_", " ").capitalize())
+
     class Meta:
         ordering = ["-created_at"]
 

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "My vital-sign alerts" %}{% endblock %}
+{% block content %}
+<p><a href="{% url 'patient_home' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {% translate "Back to my dashboard" %}</a></p>
+<p class="text-body-secondary">{{ open_count }} {% translate "open" %}. {% translate "Tap an alert to see all details and the recommendation." %}</p>
+{% if alerts %}
+<div class="list-group">{% for a in alerts %}{% include "portal/_alert_row.html" %}{% endfor %}</div>
+{% else %}
+<p class="text-body-secondary">{% translate "No alerts. Your care team is told automatically if a measured value is outside the safe range." %}</p>
+{% endif %}
+{% endblock %}

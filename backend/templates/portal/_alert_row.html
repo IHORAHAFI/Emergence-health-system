@@ -1,0 +1,7 @@
+{% load i18n %}<a class="list-group-item list-group-item-action d-flex flex-wrap gap-2 align-items-center" href="{% url 'my_alert_detail' a.pk %}">
+  <i class="bi bi-exclamation-triangle-fill {% if a.status == 'open' %}text-danger{% else %}text-secondary{% endif %}" aria-hidden="true"></i>
+  <span><strong>{{ a.parameter_label }}</strong> {{ a.value }} {{ a.unit }} <span class="text-body-secondary">({% translate "limit" %} {{ a.limit }})</span></span>
+  {% if a.is_simulated %}<span class="badge text-bg-dark">{% translate "Simulated" %}</span>{% endif %}
+  <span class="ms-auto text-body-secondary small">{{ a.get_status_display }} · {{ a.created_at|date:"M j, H:i" }}</span>
+  <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
+</a>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Vital-sign alert" %}{% endblock %}
+{% block content %}
+<p><a href="{% url 'my_alerts' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {% translate "All my alerts" %}</a></p>
+
+<div class="card mb-3"><div class="card-body">
+  <h2 class="h5"><i class="bi bi-exclamation-triangle-fill {% if a.status == 'open' %}text-danger{% else %}text-secondary{% endif %}" aria-hidden="true"></i>
+    {{ a.parameter_label }}: {{ a.value }} {{ a.unit }}
+    {% if a.is_simulated %}<span class="badge text-bg-dark ms-1">{% translate "Simulated - not a real measurement" %}</span>{% endif %}</h2>
+  <dl class="row mb-0">
+    <dt class="col-sm-4">{% translate "Safe limit crossed" %}</dt><dd class="col-sm-8">{{ a.limit }}</dd>
+    <dt class="col-sm-4">{% translate "Message" %}</dt><dd class="col-sm-8">{{ a.message }}</dd>
+    <dt class="col-sm-4">{% translate "Alert created" %}</dt><dd class="col-sm-8">{{ a.created_at|date:"M j, Y H:i" }}</dd>
+    <dt class="col-sm-4">{% translate "Measured at" %}</dt><dd class="col-sm-8">{{ r.measured_at|date:"M j, Y H:i" }}</dd>
+    <dt class="col-sm-4">{% translate "Source" %}</dt><dd class="col-sm-8">{{ r.get_source_display }}{% if r.device %} · {{ r.device.name }}{% endif %}</dd>
+    <dt class="col-sm-4">{% translate "Status" %}</dt><dd class="col-sm-8">{{ a.get_status_display }}{% if a.acknowledged_at %} · {% translate "seen by your care team" %} {{ a.acknowledged_at|date:"M j, H:i" }}{% endif %}</dd>
+    {% if a.test_request %}<dt class="col-sm-4">{% translate "Part of test" %}</dt><dd class="col-sm-8"><a href="{% url 'patient_test_detail' a.test_request.reference %}">{{ a.test_request.reference }}</a></dd>{% endif %}
+  </dl>
+</div></div>
+
+<div class="card mb-3"><div class="card-body">
+  <h2 class="h5"><i class="bi bi-stars" aria-hidden="true"></i> {% translate "AI recommendation" %}</h2>
+  {% if advice.items %}
+  <p class="fs-5 fw-bold mb-1 {% if advice.level == 'urgent' %}text-danger{% elif advice.level == 'see' %}text-warning-emphasis{% endif %}">{{ advice.title }}</p>
+  <p>{{ advice.follow_up }}</p>
+  {% if advice.level == 'urgent' %}<p><a class="btn btn-danger" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> {% translate "Get emergency help" %}</a> <a class="btn btn-outline-danger" href="tel:{{ hotline }}">{% translate "Call" %} {{ hotline }}</a></p>{% endif %}
+  <h3 class="h6 mt-3">{% translate "Your values in this measurement" %}</h3>
+  <ul class="list-group mb-3">{% for i in advice.items %}
+    <li class="list-group-item"><strong>{{ i.label }}</strong> {{ i.display }} · <em>{{ i.level_title }}</em><br>{{ i.meaning }} <span class="text-body-secondary">{{ i.action }}</span></li>
+  {% endfor %}</ul>
+  {% if advice.news2.score is not None %}<p class="mb-1">{% translate "Early-warning score (NEWS2)" %}: <strong>{{ advice.news2.score }}</strong>{% if advice.news2.partial %} ({% translate "partial - not every value was measured" %}){% endif %} · {{ advice.news2.risk_label }}</p>{% endif %}
+  {% if advice.note %}<p class="mb-1">{{ advice.note }}</p>{% endif %}
+  {% if advice.simulated %}<p class="mb-1 text-body-secondary">{% translate "These values come from a simulation, not from your body." %}</p>{% endif %}
+  {% else %}
+  <p class="text-body-secondary">{% translate "No recommendation: this measurement has no values that can be graded." %}</p>
+  {% endif %}
+  <p class="small text-body-secondary mb-0">{% translate "Decision support based on published medical ranges and the NEWS2 score - not a diagnosis. Your care team reviews every alert." %}</p>
+</div></div>
+{% endblock %}
