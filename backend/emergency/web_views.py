@@ -132,6 +132,8 @@ def _test_overview():
     return {"tests_pending": base.filter(status="pending").order_by("requested_at")[:8],
             "tests_running": base.filter(status__in=["accepted", "testing"]).select_related("session")[:8],
             "tests_done_today": base.filter(status="completed", completed_at__date=today).count(),
+            "tests_new_count": base.filter(status="pending").count(),            # real totals, not the 8 listed
+            "tests_running_count": base.filter(status__in=["accepted", "testing"]).count(),
             "tests_stage": _test_stages(base), "show_tests": True}
 
 

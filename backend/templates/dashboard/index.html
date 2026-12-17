@@ -38,8 +38,8 @@
   {% if show_tests %}
   <div class="col-6 col-xl-3"><a class="kpi-link" href="{% url 'test_requests' %}"><div class="card kpi">
     <div class="kpi-top"><span class="kpi-label">Test requests</span><span class="kpi-chip amber" aria-hidden="true"><i class="bi bi-clipboard2-pulse"></i></span></div>
-    <div class="kpi-value">{{ tests_pending|length }}<small>new</small></div>
-    <div class="kpi-foot"><span class="kpi-note">{{ tests_running|length }} running · {{ tests_done_today }} done today</span>
+    <div class="kpi-value">{{ tests_new_count|add:tests_running_count }}<small>open</small></div>
+    <div class="kpi-foot"><span class="kpi-note">{{ tests_new_count }} new · {{ tests_running_count }} running · {{ tests_done_today }} done today</span>
       <div class="spark-box-sm"><canvas data-spark="{{ charts.spark.tests }}" data-color="#f59e0b" aria-hidden="true"></canvas></div></div>
   </div></a></div>
   {% else %}
@@ -226,5 +226,9 @@ setInterval(() => {
   const busy = Date.now() - lastUse < 20000 || document.querySelector('.modal.show') || document.activeElement.closest('form');
   if (!paused && !busy) App.refresh();  // in place: keeps the siren's sound permission
 }, 30000);
+// a patient's new test or service request refreshes the dashboard at once (no 30 s wait)
+App.live(evt => {
+  if (!paused && evt && (evt.kind === 'test_request' || evt.kind === 'service_request')) App.refresh();
+}, {interval: 60000, slowInterval: 120000});
 </script>
 {% endblock %}
