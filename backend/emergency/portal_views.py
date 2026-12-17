@@ -106,7 +106,16 @@ def patient_home(request):
         "notifications": request.user.notifications.filter(channel="in_app")[:5],
         "profile": getattr(request.user, "patient_profile", None),
         "hotline": settings.EMERGENCY_HOTLINE,
+        **_my_alerts(request.user),
     })
+
+
+def _my_alerts(user):
+    """The patient's own vital-sign alerts (only readings of this patient - never other patients')."""
+    from patient_monitoring.models import EmergencyAlert
+    mine = EmergencyAlert.objects.filter(reading__patient=user)
+    return {"my_alerts_open": mine.filter(status=EmergencyAlert.Status.OPEN).count(),
+            "my_alerts_recent": list(mine.order_by("-created_at")[:5])}
 
 
 @role_required("patient")

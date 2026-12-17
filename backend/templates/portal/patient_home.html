@@ -66,6 +66,25 @@
   {% url 'profile' as u %}{% translate "My profile and settings" as t %}{% translate "Personal and medical details" as d %}{% include "portal/_pd_card.html" with href=u icon="bi-person-fill" title=t desc=d %}
 </nav>
 
+<section class="pd-alerts mb-3" id="my-alerts" aria-labelledby="alerts-title">
+  <h2 class="pd-h2" id="alerts-title"><i class="bi bi-heart-pulse" aria-hidden="true"></i> {% translate "My vital-sign alerts" %}
+    <span class="badge {% if my_alerts_open %}text-bg-danger{% else %}text-bg-secondary{% endif %} ms-1">{{ my_alerts_open }} {% translate "open" %}</span></h2>
+  {% if my_alerts_recent %}
+  <ul class="list-group">
+    {% for a in my_alerts_recent %}
+    <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
+      <i class="bi bi-exclamation-triangle-fill {% if a.status == 'open' %}text-danger{% else %}text-secondary{% endif %}" aria-hidden="true"></i>
+      <span><strong>{{ a.parameter|title }}</strong> {{ a.value }} {{ a.unit }} <span class="text-body-secondary">({% translate "limit" %} {{ a.limit }})</span></span>
+      {% if a.is_simulated %}<span class="badge text-bg-dark">{% translate "Simulated" %}</span>{% endif %}
+      <span class="ms-auto text-body-secondary small">{{ a.get_status_display }} · {{ a.created_at|date:"M j, H:i" }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-body-secondary mb-0">{% translate "No alerts. Your care team is told automatically if a measured value is outside the safe range." %}</p>
+  {% endif %}
+</section>
+
 <section class="pd-mon" aria-labelledby="mon-title">
   <div class="pd-mon-h">
     <h2 id="mon-title"><i class="bi bi-activity" aria-hidden="true"></i> {% translate "My Vital Monitor" %}</h2>

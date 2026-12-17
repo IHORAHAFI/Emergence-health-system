@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 """Tests for the redesigned frontend: navigation by role, new management pages,
 medical information review workflow and the extended emergency form."""
+from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
@@ -319,3 +320,22 @@ class DesignV2Tests(Base):
         self.assertEqual(sum(spark["emergencies"]), EmergencyRequest.objects.filter(
             created_at__date__gte=__import__("django.utils.timezone", fromlist=["x"]).localdate()
             - __import__("datetime").timedelta(days=13)).count())
+
+
+class PatientAlertsCardTests(TestCase):
+    def test_patient_sees_only_own_alerts(self):
+        from django.utils import timezone
+        from patient_monitoring.models import EmergencyAlert, VitalSignReading
+        User = get_user_model()
+        me = User.objects.create_user("alert_me", password="x-Test-123", role="patient")
+        other = User.objects.create_user("alert_other", password="x-Test-123", role="patient")
+        for who, value in [(me, 140), (other, 39)]:
+            r = VitalSignReading.objects.create(patient=who, source="manual", measured_at=timezone.now(), heart_rate_bpm=value)
+            EmergencyAlert.objects.create(reading=r, parameter="heart_rate", value=value, unit="bpm",
+                                          limit="> 120", message="high")
+        self.client.force_login(me)
+        page = self.client.get(reverse("patient_home")).content.decode()
+        self.assertIn("My vital-sign alerts", page)
+        self.assertIn("140", page)
+        self.assertNotIn("39.0 bpm", page)
+        self.assertIn("1 open", page)
