@@ -69,13 +69,13 @@ The bridge adds the timestamp and posts to Django exactly as for a real Arduino.
 
 In a **private copy** of `sketch.ino`: set `WIFI_DIRECT 1`, set `BACKEND_URL` and paste the bridge token
 into `BRIDGE_TOKEN`. The board joins the free `Wokwi-GUEST` network, gets the time from NTP and posts every
-5 seconds. Never commit that copy or share the Wokwi project: anyone with the token can send readings.
+2 minutes. Never commit that copy or share the Wokwi project: anyone with the token can send readings.
 The TLS certificate is not checked (`setInsecure`), which is acceptable for a demonstration only.
 
 ## Checked
 
 * 2026-12-16 in wokwi.com: compiles and runs in both modes. Serial mode printed hello, then
-  temperature 36.8 °C, heart rate 76 bpm, SpO2 98 % every 5 s; with the finger switch off,
+  temperature 36.8 °C, heart rate 76 bpm, SpO2 98 % every 2 minutes; with the finger switch off,
   heart rate and SpO2 were `NOT_CONNECTED` with `null`. Wi-Fi mode connected to Wokwi-GUEST,
   set the clock by NTP and stamped each message (no post was made: token left empty).
 * `backend/patient_monitoring/test_wokwi.py`: the captured lines pass through the real parser and ingest

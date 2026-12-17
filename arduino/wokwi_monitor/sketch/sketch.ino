@@ -38,7 +38,7 @@
 const char DEVICE_ID[] = "WOKWI_ESP32_01";          // register in Django admin as mode SIMULATED, approve it
 const char FW_VERSION[] = "1.0.0";
 const char MODE[] = "SIMULATED";                    // Wokwi is a simulator: never REAL
-unsigned long sampleIntervalMs = 5000;
+unsigned long sampleIntervalMs = 120000;          // one reading set every 2 minutes
 
 #if WIFI_DIRECT
 #include <WiFi.h>
@@ -158,8 +158,8 @@ void handleCommand(char *cmd) {
   for (char *p = cmd; *p; p++) *p = toupper(*p);
   if (strncmp(cmd, "INTERVAL ", 9) == 0) {
     long ms = atol(cmd + 9);
-    if (ms >= 1000 && ms <= 60000) { sampleIntervalMs = ms; Serial.println("{\"type\":\"ack\",\"message\":\"interval changed\"}"); }
-    else Serial.println("{\"type\":\"error\",\"message\":\"interval must be 1000..60000 ms\"}");
+    if (ms >= 1000 && ms <= 600000) { sampleIntervalMs = ms; Serial.println("{\"type\":\"ack\",\"message\":\"interval changed\"}"); }
+    else Serial.println("{\"type\":\"error\",\"message\":\"interval must be 1000..600000 ms\"}");
   } else if (strcmp(cmd, "STATUS") == 0) {
     sendHello();
   } else if (cmd[0]) {
@@ -187,7 +187,7 @@ void setup() {
   configTime(0, 0, "pool.ntp.org");
 #endif
   sendHello();
-  lastSample = millis();
+  lastSample = millis() - sampleIntervalMs + 10000;   // first set 10 s after boot (Wi-Fi + clock ready), then every interval
 }
 
 void loop() {

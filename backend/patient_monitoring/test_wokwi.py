@@ -71,7 +71,7 @@ class WokwiProtocolTests(TestCase):
     def test_project_files_match(self):
         diagram = json.loads((WOKWI / "diagram.json").read_text(encoding="utf-8"))
         wired = {b.split(":")[1] for a, b, *_ in diagram["connections"] if b.startswith("esp:")}
-        sketch = (WOKWI / "sketch.ino").read_text(encoding="utf-8")
+        sketch = (WOKWI / "sketch" / "sketch.ino").read_text(encoding="utf-8")
         pins = dict(re.findall(r"PIN_(\w+) = (\d+)", sketch))
         self.assertTrue(set(pins.values()) <= wired, (pins, wired))
         self.assertIn('const char MODE[] = "SIMULATED"', sketch)
