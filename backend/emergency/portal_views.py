@@ -110,21 +110,29 @@ def patient_home(request):
     })
 
 
+def own_alerts(user):
+    """Alerts a patient may see: the reading is theirs AND, when linked, the emergency and the test are theirs too.
+    Any record that mixes two patients is hidden from both."""
+    from django.db.models import Q
+    from patient_monitoring.models import EmergencyAlert
+    return (EmergencyAlert.objects.filter(reading__patient=user)
+            .filter(Q(emergency__isnull=True) | Q(emergency__patient=user))
+            .filter(Q(test_request__isnull=True) | Q(test_request__patient=user)))
+
+
 @role_required("patient")
 def my_alerts(request):
-    from patient_monitoring.models import EmergencyAlert
-    alerts = EmergencyAlert.objects.filter(reading__patient=request.user).order_by("-created_at")
+    alerts = own_alerts(request.user).order_by("-created_at")
     return render(request, "portal/my_alerts.html", {"alerts": alerts[:100],
                                                       "open_count": alerts.filter(status="open").count()})
 
 
 @role_required("patient")
 def my_alert_detail(request, pk):
-    from patient_monitoring.models import EmergencyAlert
     from patient_monitoring import clinical_advisor
-    alert = get_object_or_404(EmergencyAlert.objects.select_related("reading", "reading__device", "test_request",
+    alert = get_object_or_404(own_alerts(request.user).select_related("reading", "reading__device", "test_request",
                                                                     "acknowledged_by"),
-                              pk=pk, reading__patient=request.user)      # another patient's alert -> 404
+                              pk=pk)                                  # another patient's alert -> 404
     return render(request, "portal/my_alert_detail.html", {
         "a": alert, "r": alert.reading, "advice": clinical_advisor.for_reading(alert.reading),
         "hotline": settings.EMERGENCY_HOTLINE})
@@ -133,7 +141,7 @@ def my_alert_detail(request, pk):
 def _my_alerts(user):
     """The patient's own vital-sign alerts (only readings of this patient - never other patients')."""
     from patient_monitoring.models import EmergencyAlert
-    mine = EmergencyAlert.objects.filter(reading__patient=user)
+    mine = own_alerts(user)
     return {"my_alerts_open": mine.filter(status=EmergencyAlert.Status.OPEN).count(),
             "my_alerts_recent": list(mine.order_by("-created_at")[:5])}
 

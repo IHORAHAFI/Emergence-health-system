@@ -348,3 +348,21 @@ class PatientAlertsCardTests(TestCase):
         self.assertContains(detail, "140")
         self.assertEqual(self.client.get(reverse("my_alert_detail", args=[theirs.pk])).status_code, 404)
         self.assertContains(self.client.get(reverse("my_alerts")), reverse("my_alert_detail", args=[mine.pk]))
+
+    def test_mixed_record_is_hidden(self):
+        """A reading of mine linked to someone else's emergency is shown to nobody on the patient pages."""
+        from django.utils import timezone
+        from emergency.models import EmergencyRequest
+        from patient_monitoring.models import EmergencyAlert, VitalSignReading
+        User = get_user_model()
+        me = User.objects.create_user("mix_me", password="x-Test-123", role="patient")
+        other = User.objects.create_user("mix_other", password="x-Test-123", role="patient")
+        em = EmergencyRequest.objects.create(patient=other, latitude=-1.95, longitude=30.06)
+        r = VitalSignReading.objects.create(patient=me, emergency=em, source="manual", measured_at=timezone.now(),
+                                            temperature_c=39.5)
+        a = EmergencyAlert.objects.create(emergency=em, reading=r, parameter="temperature_c", value=39.5, unit="°C",
+                                          limit="> 38", message="fever")
+        for who in (me, other):
+            self.client.force_login(who)
+            self.assertEqual(self.client.get(reverse("my_alert_detail", args=[a.pk])).status_code, 404)
+            self.assertNotContains(self.client.get(reverse("patient_home")), reverse("my_alert_detail", args=[a.pk]))
