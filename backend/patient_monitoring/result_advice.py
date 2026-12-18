@@ -121,7 +121,7 @@ def for_summary(summary, patient=None, simulated=False):
                          "reviewed": d.review_status == "approved"} if d else None)
     level = max((i["level"] for i in items), key=LEVEL_ORDER.index)
     note = ("Automatic advice from the medical library - general information, not a diagnosis. "
-            "If you feel very unwell, use the Emergency button or call 912.")
+            "If you feel very unwell, use the Emergency button.")
     from .services import age_group
     if patient is not None and age_group(patient=patient) == "child":
         note = "These limits are for adults; children have different normal values. Ask a health worker. " + note

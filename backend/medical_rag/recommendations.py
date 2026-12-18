@@ -46,7 +46,7 @@ CATALOG = {
 }
 
 BY_INTENT = {
-    "emergency": ["emergency_button", "call_hotline", "nearby_hospitals"],
+    "emergency": ["emergency_button", "nearby_hospitals"],
     "greeting": ["voice_mode", "view_vitals", "request_test"],
     "how_are_you": ["view_vitals", "voice_mode"],
     "capabilities": ["view_vitals", "heart_rate_test", "voice_mode", "request_test"],
@@ -58,7 +58,7 @@ BY_INTENT = {
     "thanks": [], "goodbye": [],
 }
 STAFF_DEFAULT = ["review_new_requests", "check_patient_vitals", "follow_up_unanswered"]
-PINNED = {"emergency_button", "call_hotline"}
+PINNED = {"emergency_button"}
 MAX_SUGGESTIONS = 3
 
 

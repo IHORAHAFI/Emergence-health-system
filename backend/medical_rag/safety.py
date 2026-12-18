@@ -173,9 +173,9 @@ def assess(question):
     }
 
 
-EMERGENCY_TEXT = ("This may be a medical emergency. Get help now: use the Emergency button or call {hotline}. "
+EMERGENCY_TEXT = ("This may be a medical emergency. Get help now: use the Emergency button. "
                   "Do not wait for more information.")
-CHECK_URGENT_TEXT = ("If this is severe, came on suddenly or is getting worse, use the Emergency button or call {hotline} "
+CHECK_URGENT_TEXT = ("If this is severe, came on suddenly or is getting worse, use the Emergency button "
                      "now.")
 MEDICATION_TEXT = {
     "dose": "I can't tell you a personal dose. The right dose depends on your age, weight, other illnesses and "
@@ -191,8 +191,8 @@ DIAGNOSIS_TEXT = ("I can't diagnose you or confirm whether you are healthy. Belo
 # To be reviewed by a mental-health professional.
 SELF_HARM = re.compile(r"suicid|kill(ing)? (myself|himself|herself)|end my life|want to die|want to (live|be alive)|self.?harm|"
                        r"(harm|hurt)(ing)? myself|better off dead", re.I)
-SELF_HARM_TEXT = ("I am sorry this is happening. You do not have to face it alone, and help is available. Please call {hotline} "
-                  "or use the Emergency button now. Until help comes, stay with someone you trust, or ask them to stay "
+SELF_HARM_TEXT = ("I am sorry this is happening. You do not have to face it alone, and help is available. Please use the Emergency button "
+                  "now. Until help comes, stay with someone you trust, or ask them to stay "
                   "with you. If this is about another person, stay with them and do not leave them alone.")
 EMERGENCY_REQUEST_TEXT = ("I can help you submit an emergency request: press the Emergency button - it sends your "
                           "location to an operator. If someone is in immediate danger, also call local emergency "

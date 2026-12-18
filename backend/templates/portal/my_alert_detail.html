@@ -24,7 +24,7 @@
   {% if advice.items %}
   <p class="fs-5 fw-bold mb-1 {% if advice.level == 'urgent' %}text-danger{% elif advice.level == 'see' %}text-warning-emphasis{% endif %}">{{ advice.title }}</p>
   <p>{{ advice.follow_up }}</p>
-  {% if advice.level == 'urgent' %}<p><a class="btn btn-danger" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> {% translate "Get emergency help" %}</a> <a class="btn btn-outline-danger" href="tel:{{ hotline }}">{% translate "Call" %} {{ hotline }}</a></p>{% endif %}
+  {% if advice.level == 'urgent' %}<p><a class="btn btn-danger" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> {% translate "Get emergency help" %}</a></p>{% endif %}
   <h3 class="h6 mt-3">{% translate "Your values in this measurement" %}</h3>
   <ul class="list-group mb-3">{% for i in advice.items %}
     <li class="list-group-item"><strong>{{ i.label }}</strong> {{ i.display }} · <em>{{ i.level_title }}</em><br>{{ i.meaning }} <span class="text-body-secondary">{{ i.action }}</span></li>

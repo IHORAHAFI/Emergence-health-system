@@ -425,7 +425,7 @@ def escalate(ev, reason):
                                                "notified.")
     _notify_patient(ev, "Help is being arranged",
                     "The emergency team has been notified and a person will contact you. If you can, stay where you "
-                    f"are. In danger, call {getattr(settings, 'EMERGENCY_HOTLINE', '912')}. This is an automatic "
+                    f"are. In danger, use the Emergency button. This is an automatic "
                     "message from the assistant, not a diagnosis.")
     return em
 

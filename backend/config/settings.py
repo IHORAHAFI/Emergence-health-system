@@ -60,6 +60,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.no_hotline.NoHotlineMiddleware",          # hides "call 912" wording, also in stored articles
 ]
 
 ROOT_URLCONF = "config.urls"

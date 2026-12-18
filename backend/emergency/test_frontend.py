@@ -264,7 +264,7 @@ class DesignV2Tests(Base):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "application/javascript")
         self.assertIn("never stored", r.content.decode())  # privacy rule documented in the worker
-        self.assertContains(self.client.get(reverse("offline")), "tel:")
+        self.assertContains(self.client.get(reverse("offline")), "offline")
         self.client.logout()                          # the landing page is for visitors only
         self.assertRegex(self.client.get(reverse("landing")).content.decode(), r"manifest(\.[0-9a-f]+)?\.webmanifest")
 
@@ -366,3 +366,13 @@ class PatientAlertsCardTests(TestCase):
             self.client.force_login(who)
             self.assertEqual(self.client.get(reverse("my_alert_detail", args=[a.pk])).status_code, 404)
             self.assertNotContains(self.client.get(reverse("patient_home")), reverse("my_alert_detail", args=[a.pk]))
+
+
+class NoHotlineTests(TestCase):
+    def test_pages_do_not_show_912(self):
+        from config.no_hotline import strip_hotline
+        self.assertEqual(strip_hotline("Call 912 right away."), "Use the Emergency button right away.")
+        self.assertEqual(strip_hotline("call 912 or use the Emergency button now"), "use the Emergency button now")
+        self.assertEqual(strip_hotline("Phone 0788 912 345"), "Phone 0788 912 345")   # other numbers untouched
+        for name in ("landing", "login", "offline"):
+            self.assertNotIn("912", self.client.get(reverse(name)).content.decode(), name)

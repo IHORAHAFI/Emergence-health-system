@@ -47,7 +47,7 @@
         {% endif %}
       </div>
       {% if user.role == 'patient' and em.is_active %}<a class="btn btn-sm btn-outline-danger mt-2 hide-when-sent" href="{% url 'vitals_measure' em.reference %}"><i class="bi bi-activity"></i> Send my vital signs</a>{% endif %}
-      <div class="small text-muted mt-2 hide-when-sent">Feeling worse? Call <a href="tel:{{ hotline }}">{{ hotline }}</a>.</div>
+      <div class="small text-muted mt-2 hide-when-sent">Feeling worse? Tell the operator in the chat or request help again.</div>
     </div>
     <details class="card mb-3" id="recs-card"{% if user.role != 'patient' %} open{% endif %}><summary class="card-header">Nearby hospitals</summary>
       <ul class="list-group list-group-flush" id="recs"></ul></details>

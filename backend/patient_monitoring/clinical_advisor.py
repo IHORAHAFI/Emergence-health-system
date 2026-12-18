@@ -22,7 +22,7 @@ FIELDS = ("temperature_c", "heart_rate_bpm", "spo2_pct", "systolic_mmhg", "diast
 FOLLOW_UP = {NORMAL: "Repeat the test when you want, or if you start to feel unwell.",
              WATCH: "Measure again in the next few days, at rest and at the same time of day.",
              SEE: "Visit a health centre within 24 hours, or sooner if you feel worse.",
-             URGENT: "Get medical help now: use the Emergency button or call 912. Do not wait."}
+             URGENT: "Get medical help now: use the Emergency button. Do not wait."}
 
 
 def _worst(*levels):

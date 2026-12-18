@@ -6,7 +6,7 @@ licensed encyclopedia, drug or image content. build_medlineplus_corpus turns the
 corpus/medlineplus.json.gz, which ingest.py loads like every other document (pending clinical review).
 
 The wording is kept, with one safety change: US telephone numbers do not work in Rwanda, so local_numbers() replaces
-911 by the Rwandan ambulance number 912 and removes US-only helplines.
+911 by "the Emergency button" and removes US-only helplines.
 """
 import gzip
 import hashlib
@@ -69,9 +69,9 @@ def local_numbers(text):
     out, told = [], False
     for line in text.split("\n"):
         line = re.sub(r"\s*(at|by calling|on)?\s*\(?1-8\d\d-[\dA-Z-]+\)?", "", line)
-        line = re.sub(r"(?<![\d-])(9-1-1|911)(?![\d-])", "912", line)
+        line = re.sub(r"(?<![\d-])(9-1-1|911)(?![\d-])", "the Emergency button", line)
         if re.search(r"(?<!\d)(988|711)(?!\d)", line):
-            line, told = ("" if told else "In immediate danger, call 912 or use the Emergency button now."), True
+            line, told = ("" if told else "In immediate danger, use the Emergency button now."), True
         if line.strip():
             out.append(line)
     return "\n".join(out)

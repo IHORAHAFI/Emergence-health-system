@@ -65,14 +65,14 @@
       {% block content %}{% endblock %}
 {% if user.is_authenticated %}
     </main>
-    <footer class="app-footer">{% translate "Academic prototype - decision support only, not a diagnosis. Simulated data is always labelled." %} {% translate "In a life-threatening emergency also call" %} <b>{{ hotline }}</b>.</footer>
+    <footer class="app-footer">{% translate "Academic prototype - decision support only, not a diagnosis. Simulated data is always labelled." %}</footer>
   </div>
 </div>
 {% else %}
 </main>
 <footer class="site-footer py-4 mt-4">
   <div class="container small d-flex flex-wrap justify-content-between gap-2">
-    <span>&copy; Smart Medical Emergency - {% translate "academic prototype. Not a replacement for calling" %} <b>{{ hotline }}</b>.</span>
+    <span>&copy; Smart Medical Emergency - {% translate "academic prototype." %}</span>
     <span><a href="{% url 'disease_list' %}">{% translate "Health information" %}</a> · <a href="{% url 'assistant' %}">{% translate "Health questions" %}</a> · <a href="{% url 'login' %}">{% translate "Log in" %}</a></span>
   </div>
 </footer>

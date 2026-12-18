@@ -59,7 +59,6 @@
       <h2 class="h6 text-danger"><i class="bi bi-exclamation-triangle-fill"></i> When to get emergency help</h2>
       <ul class="small mb-2"><li>Not breathing or struggling to breathe</li><li>Chest pain or pressure</li><li>Face drooping, arm weakness, slurred speech</li><li>Severe bleeding or a serious injury</li><li>Unconscious, fitting, or very confused</li></ul>
       {% if user.role == 'patient' %}<a class="btn btn-danger btn-sm w-100 mb-2" href="{% url 'request_emergency' %}"><i class="bi bi-exclamation-octagon"></i> Request emergency help</a>{% endif %}
-      <p class="small mb-0">Or call <b>{{ hotline }}</b> immediately.</p>
     </div>
     {% if user.is_authenticated %}
     <div class="card p-3 mb-3">
@@ -100,7 +99,7 @@ function fmt(text) {
 function render(d) {
   let html = '';
   if (d.emergency) html += `<div class="alert alert-danger py-2 small mb-2"><b>This may be an emergency.</b> Do not wait for information - get help now.
-    {% if user.role == 'patient' %}<a class="alert-link" href="{% url 'request_emergency' %}">Request emergency help</a>{% elif not user.is_authenticated %}<a class="alert-link" href="{% url 'login' %}">Log in to request help</a>{% endif %} or call {{ hotline }}.</div>`;
+    {% if user.role == 'patient' %}<a class="alert-link" href="{% url 'request_emergency' %}">Request emergency help</a>{% elif not user.is_authenticated %}<a class="alert-link" href="{% url 'login' %}">Log in to request help</a>{% endif %}</div>`;
   if (!d.ok) return html + E(d.error || 'No answer.');
   html += fmt(d.answer);
   if (d.used_vitals) html += '<div class="small text-muted mt-1"><i class="bi bi-activity"></i> Your latest recorded vital signs were used for this explanation.</div>';
@@ -122,7 +121,7 @@ function render(d) {
 // Suggested actions open existing pages only; nothing is executed automatically.
 const ACTIONS = {
   emergency: "{% if user.role == 'patient' %}{% url 'request_emergency' %}{% else %}{% url 'login' %}{% endif %}",
-  call_hotline: "tel:{{ hotline }}", hospitals: "{% url 'hospitals' %}",
+  hospitals: "{% url 'hospitals' %}",
   vital_signs: "{% if user.role == 'patient' %}{% url 'patient_home' %}{% endif %}",
   request_test: "{% if user.role == 'patient' %}{% url 'patient_tests' %}{% endif %}",
   results: "{% if user.role == 'patient' %}{% url 'patient_tests' %}{% endif %}",
@@ -165,7 +164,7 @@ async function ask(q) {
     localHistory = localHistory.slice(-6);
     if (AUTH && d.conversation_id) loadHistory();
   } catch (err) {
-    wait.innerHTML = 'The assistant is unavailable right now. If this is an emergency, get help immediately (call {{ hotline }}).';
+    wait.innerHTML = 'The assistant is unavailable right now. If this is an emergency, get help immediately.';
   }
 }
 

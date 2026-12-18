@@ -195,7 +195,7 @@ class ScheduleAndEscalationTests(TestCase):
         e.refresh_from_db()
         self.assertEqual((e.alert_count, e.escalation_reason), (1, "severe_symptoms"))
         msg = e.escalation["patient_message"]
-        self.assertIn("call", msg)
+        self.assertIn("Emergency button", msg)
         self.assertIn("not a diagnosis", msg)
         self.assertTrue(e.escalation["guidance_sources"])        # guidance came from the knowledge base
 

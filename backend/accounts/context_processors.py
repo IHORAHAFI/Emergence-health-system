@@ -4,7 +4,7 @@ from django.db.models import Q
 
 
 def navigation(request):
-    ctx = {"hotline": getattr(settings, "EMERGENCY_HOTLINE", "912"), "unread_count": 0}
+    ctx = {"hotline": getattr(settings, "EMERGENCY_HOTLINE", ""), "unread_count": 0}
     u = getattr(request, "user", None)
     if u is not None and u.is_authenticated:
         from notifications.models import Notification

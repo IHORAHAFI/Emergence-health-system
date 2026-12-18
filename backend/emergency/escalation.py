@@ -175,7 +175,7 @@ def escalate(em, reason):
     lines = [f"Your emergency request {em.reference} is open and the emergency team has been alerted"
              + (" urgently." if severe else ". An operator will take it as soon as possible.")]
     if severe:
-        lines.append(f"Your symptoms may be serious. If it gets worse or the person stops breathing, call {hotline} now.")
+        lines.append(f"Your symptoms may be serious. If it gets worse or the person stops breathing, use the Emergency button now.")
     if guidance:
         lines.append("While you wait: " + guidance)
     if explanation:

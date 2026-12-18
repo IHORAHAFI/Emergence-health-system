@@ -7,7 +7,7 @@
   <div><h1>Medical information</h1><p class="subtitle">Plain-language summaries of trusted public sources (WHO, NHS). For information only - not a diagnosis or treatment plan.</p></div>
   {% if reviewer %}<a class="btn btn-primary" href="{% url 'disease_new' %}"><i class="bi bi-plus-lg"></i> Add entry</a>{% endif %}
 </div>
-<div class="emergency-banner mb-3"><i class="bi bi-exclamation-triangle-fill"></i> If you or someone else has emergency warning signs, do not keep reading - {% if user.role == 'patient' %}<a class="fw-bold text-danger" href="{% url 'request_emergency' %}">request emergency help</a> or {% endif %}call <b>{{ hotline }}</b>.</div>
+<div class="emergency-banner mb-3"><i class="bi bi-exclamation-triangle-fill"></i> If you or someone else has emergency warning signs, do not keep reading - {% if user.role == 'patient' %}<a class="fw-bold text-danger" href="{% url 'request_emergency' %}">request emergency help</a>{% else %}get medical help now{% endif %}.</div>
 {% if reviewer and pending_count %}<div class="alert alert-info small"><i class="bi bi-info-circle"></i> <b>{{ pending_count }}</b> entr{{ pending_count|pluralize:"y is,ies are" }} pending clinical review. <a href="?review=pending">Review them</a>.</div>{% endif %}
 {% if not reviewer and hidden_count and not page.paginator.count %}<div class="alert alert-secondary small">Entries are published after a healthcare professional reviews them. None have been reviewed yet - please check back later.</div>{% endif %}
 <div class="row g-3">

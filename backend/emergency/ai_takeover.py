@@ -77,7 +77,7 @@ def take_over_test(req):
     if action == "none":
         patient_msg = (f"Your test request {req.reference} ({req.test_names}) is still waiting for medical staff. "
                        "No measurement has been taken yet. The team has been alerted again.")
-    patient_msg += f" If you feel very unwell, use the Emergency button or call {HOTLINE()}. {DISCLAIMER}"
+    patient_msg += f" If you feel very unwell, use the Emergency button. {DISCLAIMER}"
     notify_user(req.patient, f"Test request {req.reference}: update from your assistant", patient_msg, req.emergency)
     who = req.patient.get_full_name() or req.patient.username
     staff_msg = (f"AI TAKEOVER - test request {req.reference} ({req.test_names}) for {who} ({req.patient_code}) was not "
@@ -120,7 +120,7 @@ def take_over_service(ev):
              "will contact you."]
     if info:
         lines.append("General information while you wait: " + info)
-    lines.append(f"Get emergency help at once (Emergency button or call {HOTLINE()}) if you have chest pain, difficulty "
+    lines.append(f"Get emergency help at once (Emergency button) if you have chest pain, difficulty "
                  "breathing, fainting, severe bleeding, confusion or signs of a stroke.")
     lines.append(DISCLAIMER)
     patient_msg = "\n\n".join(lines)
