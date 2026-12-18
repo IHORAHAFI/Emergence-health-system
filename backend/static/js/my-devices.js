@@ -21,14 +21,20 @@
     $('dev-consent-off').classList.toggle('d-none', !data.consent);
     const own = data.devices.filter(d => d.state !== 'simulated'), demo = data.devices.filter(d => d.state === 'simulated');
     const card = d => {
-      const vals = d.latest ? d.latest.values.map(v => `${E(v.label)} <b>${E(v.value)}</b> ${E(v.unit)}`).join(' · ') : 'No reading yet';
+      const LIGHT = {VALID: ['success', 'OK'], INVALID: ['danger', 'Invalid'], NOT_CONNECTED: ['warning', 'Not connected']};
+      const lights = d.sensors && d.sensors.length ? `<div class="d-flex flex-wrap gap-2 mt-2">${d.sensors.map(s => {
+        const [c, word] = s.abnormal ? ['danger', 'Abnormal'] : (LIGHT[s.status] || ['secondary', s.status]);
+        return `<div class="border rounded px-2 py-1 border-${c}"><i class="bi bi-circle-fill text-${c}" style="font-size:.65rem" aria-hidden="true"></i>
+          <b>${E(s.label)}</b> ${s.value != null ? `<b>${E(s.value)}</b> ${E(s.unit)}` : '--'} <span class="badge text-bg-${c}">${word}</span>
+          <div class="small text-muted">${E(s.note)}</div></div>`; }).join('')}</div>` : '';
+      const vals = lights ? '' : d.latest ? d.latest.values.map(v => `${E(v.label)} <b>${E(v.value)}</b> ${E(v.unit)}`).join(' · ') : 'No reading yet';
       const btn = d.state === 'simulated' ? '' : d.kind === 'usb' ? `<button class="btn btn-sm btn-outline-danger" data-unpair="${E(d.identifier)}">Remove ${E(d.name)}</button>`
         : d.connected ? `<button class="btn btn-sm btn-outline-danger" data-bt="${d.id}" data-on="0">Disconnect ${E(d.name)}</button>`
         : `<button class="btn btn-sm btn-outline-primary" data-bt="${d.id}" data-on="1">Reconnect ${E(d.name)}</button>`;
       return `<li class="border rounded p-3 mb-2"><div class="d-flex flex-wrap justify-content-between gap-2"><div>
         <b>${E(d.type)}</b> ${d.simulated ? '<span class="badge badge-sim">SIMULATED</span>' : ''}<br>Device: ${E(d.name)} (${E(d.identifier)})</div>${btn}</div>
         <div class="mt-1"><span class="badge text-bg-${d.state === 'receiving' ? 'success' : d.state === 'disconnected' ? 'secondary' : 'warning'}">${E(d.state_display)}</span></div>
-        <div class="mt-1">${vals}${d.latest ? ` · ${E(d.latest.source)} · last reading ${t(d.latest.at)}` : ''}</div>
+        ${lights}<div class="mt-1">${vals}${d.latest ? `${vals ? ' · ' : ''}${E(d.latest.source)} · last reading ${t(d.latest.at)}` : ''}</div>
         <div class="text-muted">${d.readings_sent} reading${d.readings_sent === 1 ? '' : 's'} sent${d.battery != null ? ` · battery ${d.battery}%` : ''}${d.errors && d.errors.length ? ` · <span class="text-danger">sensor problem: ${d.errors.map(E).join(', ')}</span>` : ''}</div></li>`;
     };
     $('dev-list').innerHTML = (own.map(card).join('') || '<li>No devices yet.</li>')

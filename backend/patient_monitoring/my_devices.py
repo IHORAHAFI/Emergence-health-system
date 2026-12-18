@@ -93,8 +93,38 @@ def usb_dict(dev, now):
             "simulated": dev.mode == IoTDevice.Mode.SIMULATED, "readings_sent": dev.readings.count(),
             "latest": {"values": list(latest.values()), "at": max(v["at"] for v in latest.values()),
                        "source": "SIMULATED" if dev.mode == IoTDevice.Mode.SIMULATED else "MEASURED"}
-            if latest else None, "errors": errors, "battery": None,
+            if latest else None, "errors": errors, "battery": None, "sensors": _sensor_lights(dev),
             "paired_at": dev.paired_at.isoformat() if dev.paired_at else None}
+
+
+# Same three sensors, colours and default alert bands as the Wokwi board (arduino/wokwi_monitor/sketch).
+SENSOR_LIGHTS = [("temperature", "Body temperature", "C", 35.0, 38.0, "Probe unplugged"),
+                 ("heart_rate", "Heart rate", "bpm", 50, 120, "No finger on the sensor"),
+                 ("spo2", "Oxygen (SpO2)", "%", 92, 100, "No finger on the sensor")]
+
+
+def _sensor_lights(dev):
+    """Latest state of each sensor, like the board's LEDs: VALID (green), INVALID (red), NOT_CONNECTED (yellow).
+    A VALID value outside the normal band is flagged 'abnormal' (the board's ABNORMAL VITALS light)."""
+    out = []
+    for key, label, unit, lo, hi, nc_text in SENSOR_LIGHTS:
+        r = dev.readings.filter(sensor_type=key).order_by("-measured_at").first()
+        status = (dev.sensor_state or {}).get(key) or (r.status if r else None)   # NOT_CONNECTED is kept here only
+        if status is None:
+            continue
+        if status != "VALID" or (r and r.status != "VALID"):
+            r_value = None if status == "NOT_CONNECTED" else (r.value if r and r.status == status else None)
+        else:
+            r_value = r.value
+        value = float(r_value) if r_value is not None else None
+        abnormal = status == "VALID" and value is not None and not (lo <= value <= hi)
+        note = {"VALID": f"Outside normal {lo:g}-{hi:g} {unit}" if abnormal else f"Normal ({lo:g}-{hi:g} {unit})",
+                "INVALID": "Reading out of the sensor's range - check the sensor",
+                "NOT_CONNECTED": nc_text}.get(status, status)
+        out.append({"key": key, "label": label, "unit": unit, "status": status, "abnormal": abnormal,
+                    "value": str(r_value) if r_value is not None else None, "note": note,
+                    "at": r.measured_at.isoformat() if r else None})
+    return out
 
 
 def overview(patient):

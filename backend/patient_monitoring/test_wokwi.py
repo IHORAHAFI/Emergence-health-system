@@ -88,3 +88,14 @@ class WokwiProtocolTests(TestCase):
         self.assertEqual(via_bridge(*captured), ["status", "saved", "saved", "saved", "status"])
         self.assertEqual(sorted(SensorReading.objects.values_list("sensor_type", "value")),
                          sorted([("temperature", Decimal("36.8")), ("heart_rate", Decimal("76")), ("spo2", Decimal("98"))]))
+
+    def test_card_shows_each_sensor_like_the_board_leds(self):
+        from . import my_devices
+        via_bridge(line(1, "temperature", "null", "C", "NOT_CONNECTED"), line(2, "heart_rate", 140, "bpm"),
+                   line(3, "spo2", "null", "%", "INVALID"))
+        self.dev.refresh_from_db()
+        lights = {s["key"]: s for s in my_devices._sensor_lights(self.dev)}
+        self.assertEqual(lights["temperature"]["status"], "NOT_CONNECTED")
+        self.assertEqual(lights["temperature"]["note"], "Probe unplugged")
+        self.assertTrue(lights["heart_rate"]["abnormal"])          # 140 bpm is outside the board's 50-120 band
+        self.assertEqual(lights["spo2"]["status"], "INVALID")

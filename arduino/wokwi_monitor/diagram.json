@@ -3,26 +3,745 @@
   "author": "AI Medical Emergency System",
   "editor": "wokwi",
   "parts": [
-    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
-    { "type": "wokwi-ntc-temperature-sensor", "id": "ntc1", "top": -120, "left": 160, "attrs": { "temperature": "36.8" } },
-    { "type": "wokwi-potentiometer", "id": "hr", "top": 40, "left": 220, "attrs": { "label": "Heart rate", "value": "263" } },
-    { "type": "wokwi-potentiometer", "id": "spo2", "top": 150, "left": 220, "attrs": { "label": "SpO2", "value": "921" } },
-    { "type": "wokwi-slide-switch", "id": "finger", "top": 260, "left": 200, "attrs": { "value": "1", "label": "Finger on" } }
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "finger",
+      "top": 260,
+      "left": 200,
+      "attrs": {
+        "value": "1",
+        "label": "Finger on"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_t_ok",
+      "top": -160,
+      "left": -260,
+      "attrs": {
+        "color": "limegreen",
+        "label": "Temp VALID"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_t_ok",
+      "top": -80,
+      "left": -260,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_t_bad",
+      "top": -160,
+      "left": -215,
+      "attrs": {
+        "color": "red",
+        "label": "Temp INVALID"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_t_bad",
+      "top": -80,
+      "left": -215,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_hr_ok",
+      "top": -160,
+      "left": -170,
+      "attrs": {
+        "color": "limegreen",
+        "label": "HR VALID"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_hr_ok",
+      "top": -80,
+      "left": -170,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_hr_bad",
+      "top": -160,
+      "left": -125,
+      "attrs": {
+        "color": "red",
+        "label": "HR INVALID"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_hr_bad",
+      "top": -80,
+      "left": -125,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_hr_nc",
+      "top": -160,
+      "left": -80,
+      "attrs": {
+        "color": "yellow",
+        "label": "HR NO FINGER"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_hr_nc",
+      "top": -80,
+      "left": -80,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_sp_ok",
+      "top": -160,
+      "left": -35,
+      "attrs": {
+        "color": "limegreen",
+        "label": "SpO2 VALID"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_sp_ok",
+      "top": -80,
+      "left": -35,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_sp_bad",
+      "top": 300,
+      "left": -260,
+      "attrs": {
+        "color": "red",
+        "label": "SpO2 INVALID"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_sp_bad",
+      "top": 380,
+      "left": -260,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_sp_nc",
+      "top": 300,
+      "left": -215,
+      "attrs": {
+        "color": "yellow",
+        "label": "SpO2 NO FINGER"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_sp_nc",
+      "top": 380,
+      "left": -215,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_wifi",
+      "top": 300,
+      "left": -170,
+      "attrs": {
+        "color": "blue",
+        "label": "Wi-Fi connected"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_wifi",
+      "top": 380,
+      "left": -170,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_sent",
+      "top": 300,
+      "left": -125,
+      "attrs": {
+        "color": "cyan",
+        "label": "Batch saved"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_sent",
+      "top": 380,
+      "left": -125,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_fail",
+      "top": 300,
+      "left": -80,
+      "attrs": {
+        "color": "magenta",
+        "label": "Not sent / refused"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_fail",
+      "top": 380,
+      "left": -80,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_alert",
+      "top": 300,
+      "left": -35,
+      "attrs": {
+        "color": "red",
+        "label": "ABNORMAL VITALS"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_alert",
+      "top": 380,
+      "left": -35,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "probe",
+      "top": 260,
+      "left": 280,
+      "attrs": {
+        "value": "1",
+        "label": "Temp probe connected"
+      }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "net",
+      "top": 260,
+      "left": 360,
+      "attrs": {
+        "value": "1",
+        "label": "Network on"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_now",
+      "top": 330,
+      "left": 220,
+      "attrs": {
+        "color": "green",
+        "label": "Send now"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_strict",
+      "top": 330,
+      "left": 320,
+      "attrs": {
+        "color": "red",
+        "label": "Strict conditions"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_t_nc",
+      "top": -160,
+      "left": -305,
+      "attrs": {
+        "color": "yellow",
+        "label": "Temp PROBE OFF"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_led_t_nc",
+      "top": -80,
+      "left": -305,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "bar_temp",
+      "top": -60,
+      "left": 200,
+      "attrs": {
+        "travelLength": "30",
+        "value": "604",
+        "label": "Temperature 25-45 C"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_bar_temp",
+      "top": -80,
+      "left": 200,
+      "attrs": {
+        "text": "Temperature 25-45 C"
+      }
+    },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "bar_hr",
+      "top": 40,
+      "left": 200,
+      "attrs": {
+        "travelLength": "30",
+        "value": "307",
+        "label": "Heart rate 0-250 bpm"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_bar_hr",
+      "top": 20,
+      "left": 200,
+      "attrs": {
+        "text": "Heart rate 0-250 bpm"
+      }
+    },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "bar_spo2",
+      "top": 140,
+      "left": 200,
+      "attrs": {
+        "travelLength": "30",
+        "value": "982",
+        "label": "SpO2 50-100 %"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_bar_spo2",
+      "top": 120,
+      "left": 200,
+      "attrs": {
+        "text": "SpO2 50-100 %"
+      }
+    }
   ],
   "connections": [
-    [ "esp:TX", "$serialMonitor:RX", "", [] ],
-    [ "esp:RX", "$serialMonitor:TX", "", [] ],
-    [ "ntc1:VCC", "esp:3V3", "red", [] ],
-    [ "ntc1:GND", "esp:GND.1", "black", [] ],
-    [ "ntc1:OUT", "esp:34", "green", [] ],
-    [ "hr:VCC", "esp:3V3", "red", [] ],
-    [ "hr:GND", "esp:GND.1", "black", [] ],
-    [ "hr:SIG", "esp:35", "orange", [] ],
-    [ "spo2:VCC", "esp:3V3", "red", [] ],
-    [ "spo2:GND", "esp:GND.1", "black", [] ],
-    [ "spo2:SIG", "esp:32", "blue", [] ],
-    [ "finger:3", "esp:GND.1", "black", [] ],
-    [ "finger:2", "esp:27", "purple", [] ]
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "finger:3",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "finger:2",
+      "esp:27",
+      "purple",
+      []
+    ],
+    [
+      "esp:25",
+      "r_led_t_ok:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_t_ok:2",
+      "led_t_ok:A",
+      "green",
+      []
+    ],
+    [
+      "led_t_ok:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:26",
+      "r_led_t_bad:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_t_bad:2",
+      "led_t_bad:A",
+      "green",
+      []
+    ],
+    [
+      "led_t_bad:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:33",
+      "r_led_hr_ok:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_hr_ok:2",
+      "led_hr_ok:A",
+      "green",
+      []
+    ],
+    [
+      "led_hr_ok:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:14",
+      "r_led_hr_bad:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_hr_bad:2",
+      "led_hr_bad:A",
+      "green",
+      []
+    ],
+    [
+      "led_hr_bad:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:13",
+      "r_led_hr_nc:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_hr_nc:2",
+      "led_hr_nc:A",
+      "green",
+      []
+    ],
+    [
+      "led_hr_nc:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:4",
+      "r_led_sp_ok:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_sp_ok:2",
+      "led_sp_ok:A",
+      "green",
+      []
+    ],
+    [
+      "led_sp_ok:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:16",
+      "r_led_sp_bad:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_sp_bad:2",
+      "led_sp_bad:A",
+      "green",
+      []
+    ],
+    [
+      "led_sp_bad:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:17",
+      "r_led_sp_nc:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_sp_nc:2",
+      "led_sp_nc:A",
+      "green",
+      []
+    ],
+    [
+      "led_sp_nc:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:18",
+      "r_led_wifi:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_wifi:2",
+      "led_wifi:A",
+      "green",
+      []
+    ],
+    [
+      "led_wifi:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:19",
+      "r_led_sent:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_sent:2",
+      "led_sent:A",
+      "green",
+      []
+    ],
+    [
+      "led_sent:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:21",
+      "r_led_fail:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_fail:2",
+      "led_fail:A",
+      "green",
+      []
+    ],
+    [
+      "led_fail:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "esp:22",
+      "r_led_alert:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_alert:2",
+      "led_alert:A",
+      "green",
+      []
+    ],
+    [
+      "led_alert:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "probe:3",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "probe:2",
+      "esp:15",
+      "purple",
+      []
+    ],
+    [
+      "net:3",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "net:2",
+      "esp:5",
+      "purple",
+      []
+    ],
+    [
+      "btn_now:1.l",
+      "esp:23",
+      "green",
+      []
+    ],
+    [
+      "btn_now:2.l",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "btn_strict:1.l",
+      "esp:2",
+      "red",
+      []
+    ],
+    [
+      "btn_strict:2.l",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "esp:12",
+      "r_led_t_nc:1",
+      "green",
+      []
+    ],
+    [
+      "r_led_t_nc:2",
+      "led_t_nc:A",
+      "green",
+      []
+    ],
+    [
+      "led_t_nc:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "bar_temp:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "bar_temp:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "bar_temp:SIG",
+      "esp:34",
+      "green",
+      []
+    ],
+    [
+      "bar_hr:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "bar_hr:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "bar_hr:SIG",
+      "esp:35",
+      "orange",
+      []
+    ],
+    [
+      "bar_spo2:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "bar_spo2:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "bar_spo2:SIG",
+      "esp:32",
+      "blue",
+      []
+    ]
   ],
   "dependencies": {}
 }
