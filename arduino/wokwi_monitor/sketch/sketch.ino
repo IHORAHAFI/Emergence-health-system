@@ -367,7 +367,7 @@ void setup() {
 #if WIFI_DIRECT
   WiFi.begin("Wokwi-GUEST", "", 6);
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) { updateLeds(); delay(250); }
-  configTime(0, 0, "pool.ntp.org");
+  configTime(0, 0, "pool.ntp.org", "time.google.com", "time.cloudflare.com");   // 3 servers: Wokwi's network is sometimes slow
   for (int i = 0; i < 80 && time(nullptr) < 1700000000; i++) { updateLeds(); delay(250); }
 #endif
   sendHello();
@@ -389,6 +389,7 @@ void loop() {
     sample();
 #if WIFI_DIRECT
     postBatch();
+    if (time(nullptr) < 1700000000) lastSample = millis() - sampleIntervalMs + 15000;  // no clock yet: try again in 15 s, not 2 min
 #endif
   }
   delay(10);
